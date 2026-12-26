@@ -1,0 +1,523 @@
+import XCTest
+
+/// Presses through the app the way a finger does. Pictures and notes go to /tmp/shots on the Mac.
+final class TouchCheck:XCTestCase {
+    static let folder=URL(fileURLWithPath:"/tmp/shots",isDirectory:true)
+    var app=XCUIApplication()
+    override func setUp() {
+        continueAfterFailure=true
+        try? FileManager.default.createDirectory(at:Self.folder,withIntermediateDirectories:true)
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+    func note(_ text:String) {
+        let url=Self.folder.appendingPathComponent("notes.txt"),line=Data((name+" "+text+"\n").utf8)
+        if let handle=try? FileHandle(forWritingTo:url) {handle.seekToEndOfFile();handle.write(line);try? handle.close()} else {try? line.write(to:url)}
+    }
+    func shot(_ name:String,after seconds:Double=1.5) {
+        Thread.sleep(forTimeInterval:seconds)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to:Self.folder.appendingPathComponent(name+".png"))
+    }
+    func launch(_ screen:String,_ more:[String]=[]) {
+        app=XCUIApplication()
+        app.launchArguments=["-uiCheck","-uiScreen",screen,"-uiLandscape","-AppleLanguages","(en)","-AppleLocale","en_AU"]+more
+        app.launch()
+    }
+    /// Windows and menus come after the page behind them, so the last one is in front.
+    func find(_ label:String,_ index:Int=0)->XCUIElement {
+        let exact=NSPredicate(format:"label == %@",label),screen=app.frame
+        let buttons=app.buttons.matching(exact).allElementsBoundByIndex.filter{!$0.frame.isEmpty && screen.contains(CGPoint(x:$0.frame.midX,y:$0.frame.midY))}
+        if index==0,let last=buttons.last {return last}
+        if buttons.count>index {return buttons[index]}
+        return app.descendants(matching:.any).matching(exact).element(boundBy:index)
+    }
+    @discardableResult func tap(_ label:String,_ index:Int=0,wait:Double=20)->Bool {
+        let end=Date().addingTimeInterval(wait)
+        while Date()<end {
+            let item=find(label,index)
+            if item.exists && !item.frame.isEmpty {item.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("tapped "+label);return true}
+            Thread.sleep(forTimeInterval:0.5)
+        }
+        note("MISSING "+label);return false
+    }
+    func has(_ text:String,wait:Double=15) {
+        let found=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@",text)).firstMatch.waitForExistence(timeout:wait)
+        note((found ? "ok " : "NOT SEEN ")+text)
+    }
+    func hasNot(_ text:String) {
+        let there=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@",text)).firstMatch.exists
+        note((there ? "STILL THERE " : "ok gone ")+text)
+    }
+    func away() {app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.97)).tap();Thread.sleep(forTimeInterval:1)}
+    /// The dots of the row that a text is in.
+    func dots(_ text:String) {
+        let line=app.descendants(matching:.any).matching(NSPredicate(format:"label == %@",text)).firstMatch
+        guard line.waitForExistence(timeout:20) else{note("NO LINE "+text);return}
+        let y=line.frame.midY
+        let all=app.buttons.matching(NSPredicate(format:"label == 'More'")).allElementsBoundByIndex
+        guard let one=all.min(by:{abs($0.frame.midY-y)<abs($1.frame.midY-y)}) else{note("NO DOTS "+text);return}
+        one.tap();note("dots "+text);Thread.sleep(forTimeInterval:1)
+    }
+    func starts(_ words:String,wait:Double=15)->Bool {
+        let one=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",words)).firstMatch
+        guard one.waitForExistence(timeout:wait) else{note("MISSING "+words);return false}
+        one.tap();note("tapped "+words);Thread.sleep(forTimeInterval:1);return true
+    }
+    /// The system asks once whether the app may send notifications.
+    func allow() {
+        let answer=XCUIApplication(bundleIdentifier:"com.apple.springboard").buttons["Allow"]
+        if answer.waitForExistence(timeout:8) {answer.tap();note("allowed notifications");Thread.sleep(forTimeInterval:1)}
+    }
+    func test1Editor() {
+        launch("editor")
+        has("matches",wait:90)
+        let row=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH '32-bit' AND label CONTAINS '12,450'")).firstMatch
+        if row.waitForExistence(timeout:10) {row.tap()} else {note("MISSING value row")}
+        Thread.sleep(forTimeInterval:1.5)
+        app.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:8)+"99999\n")
+        shot("62-changed");has("Was 12,450")
+        tap("Undo");tap("Redo");has("Was 12,450")
+        tap("Save");shot("63-saved",after:3)
+        tap("Close",wait:4);_=starts("‹",wait:1);shot("64-back",after:4)
+    }
+    var kingdom:XCUIElement {poster("Kingdom Come: Deliverance II")}
+    func poster(_ name:String)->XCUIElement {app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@ AND label CONTAINS 'version'",name+",")).firstMatch}
+    func hold(_ one:XCUIElement,_ name:String) {
+        guard one.waitForExistence(timeout:20) else{note("MISSING to hold "+name);return}
+        one.press(forDuration:1.2);note("held "+name);Thread.sleep(forTimeInterval:1.5)
+    }
+    func text(_ words:String)->XCUIElement {app.staticTexts.matching(NSPredicate(format:"label BEGINSWITH %@",words)).firstMatch}
+    /// The game on the first page, not the same words in the bar.
+    func openKingdom() {
+        let one=kingdom
+        if one.waitForExistence(timeout:20) {one.tap();note("opened Kingdom Come")} else {note("MISSING Kingdom Come")}
+        Thread.sleep(forTimeInterval:2)
+    }
+    func test2GameMenus() {
+        launch("covers")
+        has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
+        hold(kingdom,"Kingdom Come");shot("10-covermenu");has("Show in Files");has("Select Saves",wait:3);away()
+        openKingdom();shot("11-game",after:1)
+        dots("Trosky region, day 12");shot("12-savemenu");has("Show in Files");tap("Details",wait:5);shot("13-details",after:6);has("Account ID");tap("Close",wait:10)
+        tap("Manage",wait:8);shot("14-gamemenu",after:1);has("Show in Files");away();tap("Select",wait:5);shot("15-select",after:2);tap("Done",wait:5)
+        dots("Trosky region, day 12");tap("Export",wait:5);shot("16-export",after:8)
+    }
+    /// The top of a game's page: the same buttons as on the first page.
+    func testGameTop() {
+        launch("game",["-otherFolder"])
+        has("Trosky region",wait:90);Thread.sleep(forTimeInterval:8);shot("a0-game")
+        for name in ["Games","PS5 ready","Get Saves","Swap / Region","Activity","Settings","Manage","Upload to PS5","Select"] {has(name,wait:3)}
+        tap("Manage",wait:8);shot("a1-manage",after:1);has("Decrypt All",wait:4);has("Delete Game",wait:4);away()
+        tap("Get Saves",wait:8);shot("a2-get",after:1);has("Import from PS5",wait:4);away()
+        tap("Swap / Region",wait:8);shot("a3-swap",after:1);has("Change Region",wait:4);away()
+        _=starts("PS5 ready",wait:8);shot("a4-dashboard",after:3);has("Workers online",wait:6)
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.15,dy:0.8)).tap();Thread.sleep(forTimeInterval:2);hasNot("Workers online")
+        tap("Select",wait:8);shot("a5-select",after:2);has("Select All",wait:4);tap("Done",wait:8);has("Manage",wait:5)
+        dots("Trosky region, day 12");tap("Details",wait:8);shot("a6-details",after:3);has("PPSA20539",wait:3);tap("Close",wait:8)
+        tap("Settings",wait:8);shot("a7-settings",after:3);has("My PS5",wait:5)
+        launch("covers");has("Kingdom Come",wait:60);shot("a8-games",after:8);tap("Get Saves",wait:8);shot("a9-get",after:1);away();tap("Activity",wait:8);shot("b0-activity",after:2);tap("Games",wait:8);has("Last Saved",wait:8)
+        pictures(["game"],["-light"],"l")
+    }
+    func test3Dashboard() {
+        launch("covers")
+        has("Kingdom Come",wait:90)
+        _=starts("PS5 ready");shot("20-dashboard",after:4);has("Workers online")
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.15,dy:0.8)).tap();Thread.sleep(forTimeInterval:2);hasNot("Workers online");shot("21-closed")
+        tap("Get Saves",wait:6);shot("23-getmenu",after:1);has("Import");away()
+    }
+    /// Groups open once by themselves. After that only the finger opens and closes them.
+    func testGroups() {
+        launch("gameold")
+        has("Wedding feast",wait:90);Thread.sleep(forTimeInterval:3);shot("70-groups")
+        // The earlier copies are below the edge until the newest ones are closed.
+        _=starts("Close Today");_=starts("Close Today");shot("71-closed",after:2);hasNot("Wedding feast")
+        let earlier=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'Open Yesterday' OR label BEGINSWITH 'Close Yesterday'")).firstMatch
+        for n in 1...4 {
+            let before=earlier.label;earlier.tap();Thread.sleep(forTimeInterval:6)
+            note((earlier.label==before ? "SAME " : "ok turned ")+before);shot("72-turn\(n)")
+        }
+        _=starts("Open Today");has("Playline 4");shot("73-current",after:2)
+    }
+    /// The upload asks which version, and an edited save can go as it was.
+    func testVersion() {
+        launch("game")
+        has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
+        _=starts("Upload to PS5",wait:8);shot("80-ask",after:3);has("Which version?");has("Pick a version first")
+        _=starts("Yesterday",wait:8);shot("81-earlier",after:2);has("This is an earlier copy")
+        _=starts("Change",wait:6);Thread.sleep(forTimeInterval:1)
+        let now=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Today' AND label CONTAINS 'edited'"))
+        if let one=now.allElementsBoundByIndex.last {one.tap();note("tapped the newest")} else {note("MISSING newest")}
+        shot("82-newest",after:2);has("Edited, your changes go")
+        hasNot("Earlier Copies ");_=starts("Change",wait:6);shot("82b-changing",after:2)
+        if let one=now.allElementsBoundByIndex.last {one.tap()}
+        _=starts("Original",wait:8);shot("83-original",after:2);has("Goes as your PS5 made it")
+        tap("Close",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Which version?")
+        dots("Trosky region, day 12");shot("84-savemenu");hasNot("Send Original");away()
+    }
+    func testWork() {
+        launch("work")
+        has("Decrypting 5 Saves",wait:90);shot("85-work",after:2)
+        tap("Details",wait:6);shot("86-details",after:2);tap("Stop",wait:6);shot("87-stopask",after:2);has("Stop Decrypting?");tap("Keep Going",wait:6);Thread.sleep(forTimeInterval:1)
+        tap("Hide",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Decrypting 5 Saves");shot("88-bar")
+        _=starts("Decrypting ·");has("Decrypting 5 Saves");shot("89-again",after:2)
+    }
+    func testPaused() {
+        launch("paused")
+        has("1 save to decrypt",wait:90);shot("8a-paused",after:3)
+        tap("Cancel",wait:8);shot("8c-cancelled",after:4);hasNot("1 save to decrypt")
+    }
+    /// The PS5 copies saves. Everything else has to go on.
+    func test4MeanwhileCopying() {
+        launch("bar")
+        has("Getting saves from your PS5",wait:90);shot("30-bar",after:3)
+        _=starts("Getting saves from your PS5");shot("31-window",after:2);has("Getting Your Saves")
+        tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);hasNot("Getting Your Saves");has("Getting saves from your PS5")
+        openKingdom();has("Trosky region, day 12")
+        dots("Trosky region, day 12");shot("32-menu");tap("Rename",wait:5);shot("33-rename",after:2)
+        app.typeText(" again");tap("Save",wait:5);has("again");shot("34-renamed",after:2)
+        app.buttons.matching(NSPredicate(format:"label == 'Decrypt'")).firstMatch.tap();allow();shot("35-waiting",after:4);has("Starts when your PS5 is done")
+        _=starts("Getting saves from your PS5");tap("Details",wait:5);shot("36-details",after:1)
+        tap("Close",wait:6);Thread.sleep(forTimeInterval:1);has("Getting saves from your PS5")
+        _=starts("Getting saves from your PS5");tap("Stop",wait:6);shot("37-stopask",after:1)
+    }
+    func test5Pick() {
+        launch("pick")
+        has("Pick Your Games",wait:90);Thread.sleep(forTimeInterval:3);shot("40-pick");has("Tick the games you want")
+        _=starts("Last Copied");shot("41-bycopied",after:1)
+        tap("Covers",wait:5);shot("42-covers",after:3);tap("List",wait:5)
+        tap("More",0,wait:5);shot("43-pickmenu");tap("Users and Account IDs",wait:5);shot("44-users",after:2);tap("Close",wait:5)
+        tap("Close",0,wait:5);Thread.sleep(forTimeInterval:1);shot("45-hidden");has("Pick your games")
+        _=starts("Pick your games");tap("Finish",wait:5);shot("46-finishask",after:1);has("Restart Your PS5?")
+        tap("Finish",wait:5);shot("47-closing",after:2);has("Your PS5 Is Restarting")
+    }
+    func test6Arrived() {
+        launch("arrived")
+        has("Saves Arrived",wait:90);shot("50-arrived",after:3)
+        _=starts("Decrypt 1 Save");allow();shot("51-after",after:6)
+    }
+    func test7Settings() {
+        launch("covers")
+        has("Kingdom Come",wait:90)
+        tap("Settings");shot("90-settings",after:2)
+        for (index,page) in ["GarlicSaves","PSN Accounts","My PS5","Storage","Background Work","About","Appearance"].enumerated() {
+            _=starts(page,wait:8);shot(String(format:"%02d-set",91+index),after:2)
+        }
+        _=starts("App Icon",wait:8);shot("a0-icons",after:2);_=starts("Chill Onion",wait:8);shot("a1-iconasked",after:4)
+        if app.alerts.count>0 {note("alert "+app.alerts.firstMatch.label);app.alerts.buttons.firstMatch.tap()}
+        let board=XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        if board.alerts.count>0 {note("system alert "+board.alerts.firstMatch.label);board.alerts.buttons.firstMatch.tap()}
+        shot("a2-iconset",after:2)
+        _=starts("PSN Accounts",wait:8);_=starts("Add an Account",wait:8);shot("a3-addaccount",after:2)
+        tap("Cancel",wait:4)
+    }
+    func test9Chain() {
+        launch("steps")
+        has("Ready, Now Your PS5",wait:90);shot("c0-steps",after:2)
+        tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);has("Waiting for your PS5");shot("c1-bar")
+        _=starts("Waiting for your PS5");has("Ready, Now Your PS5")
+        tap("Close",wait:6);Thread.sleep(forTimeInterval:1);has("Waiting for your PS5")
+        tap("Get Saves",wait:6);shot("c2-get",after:2)
+    }
+    /// Saves arrived, nothing was decrypted, and the person wants more.
+    func testLater() {
+        launch("arrived")
+        has("Saves Arrived",wait:90)
+        tap("Later",wait:8);shot("d9-later",after:5);hasNot("Saves Arrived")
+        tap("Get Saves",wait:8);shot("d8-menu",after:4);_=starts("Import from PS5",wait:30);shot("d0-again",after:3);has("Get Saves from PS5");has("Connect");hasNot("Saves Arrived")
+        tap("Close",wait:8)
+    }
+    func testArrivedClosed() {
+        launch("arrived")
+        has("Saves Arrived",wait:90)
+        tap("Close",wait:8);shot("d1-bar",after:4);has("saves arrived")
+        tap("Get Saves",wait:8);Thread.sleep(forTimeInterval:3);_=starts("Import from PS5",wait:30);shot("d2-again",after:3);has("Connect")
+    }
+    func testIcon() {
+        launch("icons")
+        has("Chill Onion",wait:90);Thread.sleep(forTimeInterval:3)
+        _=starts("Chill Onion",wait:8);shot("d3-icon",after:4)
+        try? Data().write(to:Self.folder.appendingPathComponent("sample-now"));Thread.sleep(forTimeInterval:20)
+        // The question belongs to the system, so press where it stands, without asking the app.
+        XCUIApplication(bundleIdentifier:"com.apple.springboard").coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.57)).tap()
+        shot("d4-icon",after:4);shot("d5-icon",after:10)
+        try? Data().write(to:Self.folder.appendingPathComponent("sample-now"));Thread.sleep(forTimeInterval:20)
+        tap("Games",wait:20);has("Kingdom Come",wait:20);shot("d6-games")
+    }
+    /// Decrypting that is asked for while the PS5 copies has to wait and then start.
+    func testWaits() {
+        launch("bar")
+        has("Getting saves from your PS5",wait:90);Thread.sleep(forTimeInterval:3)
+        openKingdom();has("Playline 3")
+        tap("Decrypt",wait:8);allow();has("Starts when your PS5 is done",wait:25);shot("e0-waits",after:1)
+    }
+    // MARK: All the way
+
+    /// The button in the window, which is wider than the one on the page behind it.
+    func tapWide(_ label:String) {
+        let all=app.buttons.matching(NSPredicate(format:"label == %@",label)).allElementsBoundByIndex.filter{!$0.frame.isEmpty}
+        guard let one=all.max(by:{$0.frame.width<$1.frame.width}) else{note("MISSING wide "+label);return}
+        note("wide \(label) \(Int(one.frame.width)) of \(all.count), can be pressed: \(one.isEnabled)");one.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
+    }
+    /// Waits for something to be written into the notes by the PS5 inside the app.
+    func heard(_ words:String,wait:Double=60) {
+        let url=Self.folder.appendingPathComponent("notes.txt"),end=Date().addingTimeInterval(wait)
+        while Date()<end {
+            if let text=try? String(contentsOf:url,encoding:.utf8),text.contains(words) {note("ok heard "+words);return}
+            Thread.sleep(forTimeInterval:1)
+        }
+        note("NOT HEARD "+words)
+    }
+    /// The folder of the app in the simulator, as the Files app shows it.
+    func documents()->URL? {
+        let id=ProcessInfo.processInfo.environment["SIMULATOR_UDID"] ?? "",fm=FileManager.default
+        let home=ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] ?? "/Users/runner"
+        let root=URL(fileURLWithPath:home+"/Library/Developer/CoreSimulator/Devices/\(id)/data/Containers/Data/Application")
+        let all=(try? fm.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)) ?? []
+        return all.map{$0.appendingPathComponent("Documents")}.first{fm.fileExists(atPath:$0.appendingPathComponent("Decrypted").path)}
+    }
+    func files(_ below:String)->[String] {
+        guard let root=documents()?.appendingPathComponent(below) else{note("NO DOCUMENTS");return []}
+        let all=(FileManager.default.enumerator(atPath:root.path)?.allObjects as? [String]) ?? []
+        return all.filter{var folder:ObjCBool=false;return FileManager.default.fileExists(atPath:root.appendingPathComponent($0).path,isDirectory:&folder) && !folder.boolValue}.sorted()
+    }
+    /// From the PS5 to the iPad, through GarlicSaves, changed, and back. Everything but the PS5 and the server is the real app.
+    func testChain() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);shot("f0-start",after:3);_=starts("Import from PS5",wait:30);shot("f1-get",after:3)
+        tap("Connect",wait:20);has("Pick Your Games",wait:60);shot("f2-pick",after:2)
+        _=starts("PPSA12345",wait:10);shot("f3-picked",after:1)
+        let gets=app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
+        if let one=gets.last {one.tap();note("asked for the game")} else {note("MISSING Get Saves in the window")}
+        shot("f4-copying",after:1);has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3);shot("f5-more")
+        tap("Finish",wait:20);tap("Finish",wait:8);has("Saves Arrived",wait:60);shot("f6-arrived",after:2)
+        note("files "+files("Downloads").joined(separator:", "))
+        tap("All",wait:10);_=starts("Decrypt 3 Saves",wait:20);allow();shot("f7-decrypting",after:3)
+        has("Decrypt finished",wait:60);shot("f8-decrypted",after:2)
+        note("files "+files("Decrypted").joined(separator:", "))
+        // Somebody changes a save in the Files app.
+        if let root=documents()?.appendingPathComponent("Decrypted"),let name=files("Decrypted").first(where:{$0.contains("sdimg_playline0") && $0.hasSuffix("slot.bin")}) {
+            let url=root.appendingPathComponent(name)
+            if var bytes=try? Data(contentsOf:url),let place=bytes.range(of:Data([0xA2,0x30,0,0])) {
+                bytes.replaceSubrange(place,with:Data([0x9F,0x86,0x01,0x00]));do {try bytes.write(to:url);note("ok changed "+name)} catch {note("CANNOT CHANGE \(error)")}
+            } else {note("NO VALUE in "+name)}
+        } else {note("NO SAVE to change")}
+        XCUIDevice.shared.press(.home);Thread.sleep(forTimeInterval:3);app.activate();Thread.sleep(forTimeInterval:6)
+        shot("f9-back");_=starts("PPSA12345",wait:10);shot("g0-game",after:3)
+        tap("Upload to PS5",wait:10);shot("g1-upload",after:4);has("Edited, your changes go",wait:10)
+        tapWide("Upload to PS5");shot("g2-encrypting",after:3);shot("g2b-later",after:6);shot("g2c-later",after:6)
+        has("Sent to your PS5",wait:90);shot("g3-sent",after:1)
+        heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3);heard("got sdimg_playline1 3000000 bytes, untouched",wait:3);heard("got sdimg_settings 1000000 bytes, untouched",wait:3)
+        tap("Done",wait:8);shot("g4-after",after:3)
+        note("files "+files("Encrypted").joined(separator:", "))
+        // Everything is still there after a new start.
+        launch("covers",["-chain","-keep"]);_=starts("PPSA12345",wait:60);shot("g5-again",after:3);has("Encrypted",wait:3)
+        // A folder deleted in the Files app goes from the app, too.
+        if let root=documents()?.appendingPathComponent("Decrypted"),let name=files("Decrypted").first(where:{$0.contains("sdimg_playline1")}) {
+            var url=root.appendingPathComponent(name);while !url.lastPathComponent.contains("sdimg_playline1") && url.path.count>root.path.count {url.deleteLastPathComponent()}
+            do {try FileManager.default.removeItem(at:url);note("deleted "+url.lastPathComponent)} catch {note("CANNOT DELETE \(error)")}
+        }
+        XCUIDevice.shared.press(.home);Thread.sleep(forTimeInterval:3);app.activate();Thread.sleep(forTimeInterval:8);shot("g6-deleted");has("Encrypted",wait:10)
+        tap("Games",wait:8);shot("g6b-games",after:3);has("Last Saved",wait:5)
+        tap("Settings",wait:8);_=starts("Storage",wait:8);shot("g8-storage",after:4)
+    }
+    /// Gets the made-up game and decrypts all of it.
+    func getAll(_ shots:String) {
+        _=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
+        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
+        let front=games.allElementsBoundByIndex.filter{!$0.frame.isEmpty};note("\(front.count) times PPSA12345");front.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        let gets=app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
+        gets.last?.tap();has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3)
+        tap("Finish",wait:20);tap("Finish",wait:8);has("Saves Arrived",wait:60)
+        tap("All",wait:10);_=starts("Decrypt 3 Saves",wait:20);allow();shot(shots,after:2);has("Decrypt finished",wait:60)
+    }
+    func put(_ old:[UInt8],_ new:[UInt8]) {
+        guard let root=documents()?.appendingPathComponent("Decrypted"),let name=files("Decrypted").first(where:{$0.contains("sdimg_playline0") && $0.hasSuffix("slot.bin")}) else{note("NO SAVE to change");return}
+        let url=root.appendingPathComponent(name)
+        guard var bytes=try? Data(contentsOf:url),let place=bytes.range(of:Data(old)) else{note("NO VALUE \(old) in "+name);return}
+        bytes.replaceSubrange(place,with:Data(new));do {try bytes.write(to:url);note("ok changed to \(new)")} catch {note("CANNOT CHANGE \(error)")}
+    }
+    func holds(_ value:[UInt8]) {
+        guard let root=documents()?.appendingPathComponent("Decrypted"),let name=files("Decrypted").first(where:{$0.contains("sdimg_playline0") && $0.hasSuffix("slot.bin")}),let bytes=try? Data(contentsOf:root.appendingPathComponent(name)) else{note("NO SAVE to read");return}
+        note((bytes.range(of:Data(value)) != nil ? "ok holds " : "WRONG, does not hold ")+"\(value)")
+    }
+    func jobs(_ word:String)->Int {((try? String(contentsOf:Self.folder.appendingPathComponent("server.txt"),encoding:.utf8)) ?? "").components(separatedBy:word).count-1}
+    func leave() {XCUIDevice.shared.press(.home);Thread.sleep(forTimeInterval:3);app.activate();Thread.sleep(forTimeInterval:6)}
+    /// Edits get a backup, a backup comes back, and what the PS5 did not change is not decrypted twice.
+    func testBackups() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);getAll("m0-decrypting")
+        put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
+        _=starts("PPSA12345",wait:10);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:8);shot("m1-upload");has("Your PS5 is waiting for these saves",wait:15)
+        tapWide("Upload to PS5");has("Your PS5 chose this iPad already",wait:10);shot("m2-encrypting",after:0.5);has("Sent to your PS5",wait:90)
+        heard("looks around: found the iPad",wait:3);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3)
+        tap("Done",wait:8);note("backups "+files("Backups").joined(separator:", "))
+        put([0x9F,0x86,0x01,0],[1,2,3,4]);leave()
+        dots("Day 12");shot("m3-menu");has("1 backup to go back to",wait:5);tap("Backups",wait:6);shot("m4-backups",after:2)
+        tap("Restore",wait:6);shot("m5-ask",after:1);let sure=app.alerts.buttons["Restore"].firstMatch;note(sure.waitForExistence(timeout:8) ? "ok asked first" : "NO QUESTION");sure.tap();Thread.sleep(forTimeInterval:6);holds([0x9F,0x86,0x01,0]);shot("m6-restored")
+        note("backups "+files("Backups").joined(separator:", "))
+        dots("Day 12");tap("Backups",wait:6);has("Restore",wait:6);shot("m7-two",after:2);tap("Close",wait:6)
+        // The same saves once more.
+        let before=jobs("decrypt");tap("Games",wait:8);tap("Get Saves",wait:20);getAll("m8-again")
+        note(jobs("decrypt")==before ? "ok nothing was sent again" : "SENT AGAIN \(before) then \(jobs("decrypt"))");shot("m9-done",after:2)
+        note("files "+files("Decrypted").joined(separator:", "))
+        tap("Settings",wait:8);_=starts("Storage",wait:8);shot("n0-storage",after:4);has("the last 10 of each save",wait:5)
+    }
+    /// The page that looks at everything a transfer needs.
+    func testSetup() {
+        launch("console")
+        _=starts("Check My Setup",wait:90);shot("n1-checking",after:0.5);has("Check Again",wait:20);shot("n2-setup",after:12)
+        launch("covers");has("Kingdom Come",wait:60);Thread.sleep(forTimeInterval:6)
+        _=starts("PS5 ready",wait:8);has("Workers online",wait:6);tap("Check My Setup",wait:8);shot("n3-window",after:1.2);shot("n3b-window",after:0.6);has("home network",wait:20);shot("n4-window",after:12);hasNot("Workers online")
+        tap("Done",wait:8);Thread.sleep(forTimeInterval:2);hasNot("home network");shot("n5-after")
+    }
+    /// One failed. The others can go on, and this one can be tried again.
+    func testFailed() {
+        launch("failed")
+        has("GarlicSaves could not mount this save",wait:90);shot("h0-failed",after:2)
+        tap("Try Again",wait:8);shot("h1-again",after:2);shot("h2-later",after:15)
+    }
+    // MARK: New in 0.9.3
+
+    /// Ticking games on their posters, in both views, and what the bar says.
+    func testSelect() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8);shot("s0-games")
+        let before=kingdom.frame
+        tap("Select",wait:8);shot("s1-select",after:2);has("Nothing selected",wait:4);has("Tick the games",wait:3)
+        note(kingdom.frame==before ? "ok the posters stay where they are" : "MOVED \(before) to \(kingdom.frame)")
+        kingdom.tap();Thread.sleep(forTimeInterval:1);has("1 game, 6 saves",wait:4);shot("s2-one")
+        poster("Mafia: The Old Country").tap();Thread.sleep(forTimeInterval:1);has("2 games, 8 saves",wait:4);shot("s3-two");has("Upload to PS5",wait:3)
+        tap("List",wait:6);shot("s4-list",after:2);has("2 games, 8 saves",wait:4)
+        kingdomRow();shot("s5-listone",after:1);has("1 game, 2 saves",wait:4);has("Decrypt 2 Saves",wait:4);has("All still encrypted",wait:3)
+        tap("Select All",wait:5);shot("s6-all",after:1);tap("Select None",wait:5);has("Nothing selected",wait:4)
+        tap("Done",wait:6);hasNot("Nothing selected");tap("Covers",wait:6);Thread.sleep(forTimeInterval:1)
+        hold(kingdom,"Kingdom Come");tap("Select Saves",wait:6);shot("s7-held",after:2);has("1 game, 6 saves",wait:4)
+        tap("Upload to PS5",wait:4);shot("s8-upload",after:3);has("Send to Your PS5",wait:5)
+    }
+    func kingdomRow() {
+        let one=text("Kingdom Come: Deliverance II");guard one.waitForExistence(timeout:8) else{note("MISSING row");return}
+        one.tap();note("tapped the row of Kingdom Come")
+    }
+    /// Smaller and bigger posters, by menu, by keys and with two fingers.
+    func testSizes() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
+        func wide(_ words:String) {Thread.sleep(forTimeInterval:1.5);note("poster \(Int(kingdom.frame.width)) wide, "+words)}
+        wide("at first")
+        tap("Sort",wait:8);shot("t0-sortmenu",after:1);tap("Smaller Posters",wait:5);wide("smaller");shot("t1-medium")
+        tap("Sort",wait:8);tap("Smaller Posters",wait:5);wide("smallest");shot("t2-small")
+        tap("Sort",wait:8);tap("Smaller Posters",wait:5);away();wide("still smallest")
+        app.typeKey("+",modifierFlags:.command);wide("one key bigger");app.typeKey("=",modifierFlags:.command);app.typeKey("=",modifierFlags:.command);wide("two keys bigger");shot("t3-huge")
+        app.typeKey("-",modifierFlags:.command);wide("one key smaller")
+        app.scrollViews.firstMatch.pinch(withScale:0.45,velocity:-1.5);wide("after pinching together")
+        app.scrollViews.firstMatch.pinch(withScale:2.2,velocity:1.5);wide("after pulling apart");shot("t4-pinched")
+        tap("Select",wait:8);kingdom.tap();shot("t5-ticked",after:1)
+        launch("covers",["-keep"]);has("Kingdom Come",wait:60);Thread.sleep(forTimeInterval:6);wide("after a new start")
+        app.typeKey("0",modifierFlags:.command)
+    }
+    /// Only the way back to the same place.
+    func testPlace() {
+        for name in ["Suckerpunch","ASTRO"] {
+            launch("covers",["-gamesAsList","YES"]);has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
+            app.swipeUp(velocity:.slow);Thread.sleep(forTimeInterval:2)
+            let one=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@",name)).firstMatch
+            guard one.waitForExistence(timeout:8) else{note("NO "+name);continue}
+            let y=one.frame.midY;one.tap();Thread.sleep(forTimeInterval:3);tap("Games",wait:8);shot("place-"+name.prefix(3),after:3);note(name+" back at \(Int(one.frame.midY)), was \(Int(y))")
+        }
+    }
+    func testKeys() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
+        for _ in 1...3 {tap("Sort",wait:8);tap("Smaller Posters",wait:5);Thread.sleep(forTimeInterval:1)};away();note("at first \(Int(kingdom.frame.width)) wide")
+        for key in ["=","=","-","+","+","-"] {
+            app.typeKey(key,modifierFlags:.command);Thread.sleep(forTimeInterval:4);note("after \(key) the poster is \(Int(kingdom.frame.width)) wide")
+        }
+    }
+    /// Pulls the page down by so much of the screen, holds, and lets go. Pictures are taken in between.
+    func pull(_ share:Double,_ name:String,_ y:Double=0.35) {
+        let from=app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:y)),to=app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:y+share))
+        DispatchQueue.global().asyncAfter(deadline:.now()+2.6) {try? XCUIScreen.main.screenshot().pngRepresentation.write(to:Self.folder.appendingPathComponent(name+".png"))}
+        from.press(forDuration:0.05,thenDragTo:to,withVelocity:XCUIGestureVelocity(rawValue:500),thenHoldForDuration:2.5)
+        note("pulled by \(share)");shot(name+"-after",after:0.3)
+    }
+    func testPull() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
+        pull(0.08,"u1-little");pull(0.28,"u2-saves");Thread.sleep(forTimeInterval:4);pull(0.6,"u3-covers");shot("u3-done",after:1);Thread.sleep(forTimeInterval:4);pull(0.6,"u4-again");Thread.sleep(forTimeInterval:4)
+        tap("List",wait:6);Thread.sleep(forTimeInterval:2);pull(0.28,"u5-list");Thread.sleep(forTimeInterval:4);pull(0.6,"u6-listcovers");shot("u6-done",after:1)
+        shot("u7-rest",after:4)
+    }
+    /// The list ends with the saves. A tap opens the page of the game with that save, and back leads to the same place.
+    func testList() {
+        launch("covers",["-gamesAsList","YES"]);has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8);shot("v0-list")
+        hasNot("playline0.whs")
+        _=starts("Close Kingdom Come",wait:6);shot("v1-closed",after:1)
+        app.swipeUp(velocity:.slow);Thread.sleep(forTimeInterval:2);shot("v2-down")
+        let career=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS 'PS5 Backup'")).firstMatch
+        if career.waitForExistence(timeout:8) {let y=career.frame.midY;career.tap();note("ok tapped the backup at \(Int(y))");shot("v3-game",after:3);has("Current Copies",wait:5)
+            tap("Games",wait:8);shot("v4-back",after:3);note("back at \(Int(career.frame.midY)), was \(Int(y))")} else {note("NO BACKUP TAG")}
+        app.swipeDown(velocity:.fast);app.swipeDown(velocity:.fast);Thread.sleep(forTimeInterval:3);has("Open Kingdom Come",wait:4)
+        _=starts("Open Kingdom Come",wait:6);Thread.sleep(forTimeInterval:1)
+        let feast=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS 'Wedding feast'")).firstMatch
+        if feast.waitForExistence(timeout:8) {feast.tap();shot("v5-feast",after:4);has("playline0.whs",wait:8)} else {note("NO FEAST")}
+        // One tap opens a file.
+        let file=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'playline0.whs'")).firstMatch
+        if file.waitForExistence(timeout:8) {file.press(forDuration:1.2);shot("v6-filemenu",after:1);has("Replace",wait:4);away();file.tap();shot("v7-editor",after:5);has("matches",wait:3);app.coordinate(withNormalizedOffset:CGVector(dx:0.05,dy:0.045)).tap();Thread.sleep(forTimeInterval:3)} else {note("NO FILE")}
+        // A date has its menu when it is held.
+        let day=text("Today");if day.waitForExistence(timeout:8) {day.press(forDuration:1.2);shot("v8-datemenu",after:1);has("Export All",wait:4);away()}
+        tap("Games",wait:8);Thread.sleep(forTimeInterval:2)
+        let row=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS 'Wedding feast'")).firstMatch;row.press(forDuration:1.2);shot("v9-savemenu",after:1);has("Details",wait:4);away()
+        // Posters come back to the same place, too.
+        tap("Covers",wait:6);Thread.sleep(forTimeInterval:2);app.swipeUp(velocity:.slow);Thread.sleep(forTimeInterval:2)
+        let last=app.buttons.matching(NSPredicate(format:"label CONTAINS 'version'")).allElementsBoundByIndex.filter{$0.isHittable}.last
+        if let last {let y=last.frame.midY,name=last.label;last.tap();Thread.sleep(forTimeInterval:3);tap("Games",wait:8);shot("w0-back",after:3)
+            note("poster back at \(Int(app.buttons.matching(NSPredicate(format:"label == %@",name)).firstMatch.frame.midY)), was \(Int(y))")}
+    }
+    /// Two games in one transfer, one of them edited.
+    func testTwoGames() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60);Thread.sleep(forTimeInterval:2)
+        for id in ["PPSA12345","PPSA99999"] {
+            let all=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",id)).allElementsBoundByIndex.filter{!$0.frame.isEmpty}
+            all.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("\(all.count) times "+id);Thread.sleep(forTimeInterval:1)
+        }
+        shot("x0-picked");app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
+        has("That is everything",wait:60);tap("Finish",wait:20);tap("Finish",wait:8);has("Saves Arrived",wait:60);for _ in 1...2 {tap("All",wait:10);Thread.sleep(forTimeInterval:1)};shot("x1-arrived",after:1)
+        _=starts("Decrypt",wait:20);allow();has("Decrypt finished",wait:90);shot("x2-decrypted",after:2)
+        put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
+        tap("Select",wait:8);tap("Select All",wait:8);shot("x3-ticked",after:1);has("2 games, 5 saves",wait:5)
+        tapWide("Upload to PS5");shot("x4-window",after:4);has("Both go in one transfer",wait:6);has("Your edits are encrypted first",wait:3)
+        tap("Upload 2 Games to PS5",wait:8);shot("x5-going",after:3);shot("x6-going",after:4);has("Sent to your PS5",wait:120);shot("x7-sent",after:1)
+        heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3);heard("got sdimg_playline1 3000000 bytes, untouched",wait:3)
+        heard("got sdimg_other 2500000 bytes, untouched",wait:3);heard("got sdimg_sce_bu_other 2500000 bytes, untouched",wait:3)
+        tap("Done",wait:8);shot("x8-after",after:3)
+        // Leaving one out leads to the window of the other one.
+        tap("Select",wait:8);tap("Select All",wait:8);tapWide("Upload");Thread.sleep(forTimeInterval:3);tap("Leave Out",wait:6);shot("x9-one",after:2);has("These go together",wait:5);tap("Close",wait:6)
+    }
+    // MARK: Pictures of every screen
+
+    func pictures(_ screens:[String],_ more:[String]=[],_ before:String="p") {
+        for screen in screens {
+            launch(screen,more);_=app.wait(for:.runningForeground,timeout:30)
+            shot(before+"-"+screen,after:11)
+        }
+    }
+    func testScreensNarrow() {
+        pictures(["covers","select","game","dashboard","sendmany","setup"],["-narrow"],"n");pictures(["list","selectlist"],["-narrow","-gamesAsList","YES"],"n")
+    }
+    func testScreensNew() {
+        pictures(["covers","select","game","gameold","sendmany","stepsmany","sendingmany","setup","dashboard","steps","copying","work"]);pictures(["list","selectlist"],["-gamesAsList","YES"])
+        pictures(["select","dashboard","sendmany","stepsmany","game"],["-light"],"l");pictures(["list","selectlist"],["-gamesAsList","YES","-light"],"l")
+    }
+    func testScreensA() {pictures(["covers","game","gameold","connecting","power","pick","pickcovers","pickmore","copying","closing","arrived","getproblem","bar","waitbar","send","sendnow","sendold","getting"]);pictures(["list"],["-gamesAsList","YES"])}
+    func testScreensB() {pictures(["steps","sending","sent","dashboard","finished","problem","work","worked","failed","paused","activity","swap","swapsave","region","encrypt","facts","resign","delete","editor"])}
+    func testScreensC() {pictures(["start","garlic","accounts","console","settings","icons","storage","about","log","credits","legal","privacy","terms","background","themes","custom","textsize","findid"])}
+    func testScreensLight() {pictures(["game","facts","covers"],["-light"],"l")}
+    /// Back to all games, before and after a visit to the home screen.
+    func testBack() {
+        launch("game")
+        has("Trosky region",wait:90);Thread.sleep(forTimeInterval:8)
+        tap("Games",wait:8);shot("i0-games",after:3);has("Last Saved",wait:5);hasNot("Current Copies")
+        openKingdom();has("Current Copies")
+        XCUIDevice.shared.press(.home);Thread.sleep(forTimeInterval:3);app.activate();Thread.sleep(forTimeInterval:8);shot("i1-back")
+        note("button at \(app.buttons["Games"].firstMatch.frame), window \(app.frame), \(app.buttons.matching(identifier:"Games").count) of them, can be pressed \(app.buttons["Games"].firstMatch.isHittable)")
+        tap("Games",wait:8);shot("i2-games",after:3);has("Last Saved",wait:5)
+        tap("Activity",wait:6);shot("i4-activity",after:3)
+        tap("Games",wait:8);shot("i5-games",after:3);has("Last Saved",wait:5)
+    }
+}

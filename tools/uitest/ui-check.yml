@@ -1,0 +1,140 @@
+name: UI check
+on:
+  push:
+    branches: [temp-ui-check]
+permissions:
+  contents: write
+jobs:
+  clean:
+    if: contains(github.event.head_commit.message, 'clean')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          for b in $(git ls-remote --heads origin 'temp-*' | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b"; done
+  pictures:
+    if: "!contains(github.event.head_commit.message, 'clean')"
+    runs-on: ${{ (matrix.part == 'touch2') && 'macos-26-intel' || 'macos-26' }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: PARTS
+    steps:
+      - uses: actions/checkout@v6
+      - name: Select Xcode 26.3
+        run: sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
+      - name: Project
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Compile for the simulator
+        run: |
+          set -o pipefail
+          if [[ "${{ matrix.part }}" == touch* ]]; then WHAT="build-for-testing -scheme TouchCheck"; else WHAT="build -scheme GarlicTransfer"; fi
+          xcodebuild $WHAT -project GarlicTransfer.xcodeproj -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error:|BUILD"
+      - name: Picture each screen
+        run: |
+          mkdir -p /tmp/shots
+          python3 TouchCheck/server.py 8099 /tmp/shots/server.txt 1 > /tmp/shots/server-errors.txt 2>&1 &
+          APP="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/GarlicTransfer.app"
+          pick() {
+            xcrun simctl list devices available -j | KIND="$1" WANT="$2" python3 -c '
+          import json,sys,os
+          d=json.load(sys.stdin)["devices"]
+          c=[(r,os.environ["WANT"] in x["name"],x["name"],x["udid"]) for r,v in d.items() if "iOS" in r for x in v if x["name"].startswith(os.environ["KIND"])]
+          c.sort(); print(c[-1][3]); print(c[-1],file=sys.stderr)'
+          }
+          start() {
+            ID="$1"
+            xcrun simctl boot "$ID" || true
+            xcrun simctl bootstatus "$ID" -b | tail -1
+            xcrun simctl install "$ID" "$APP"
+            xcrun simctl status_bar "$ID" override --time 9:41 || true
+          }
+          pic() {
+            name="$1"; wait="$2"; shift; shift
+            xcrun simctl launch --terminate-running-process "$ID" com.moolynx.garlictransfer -uiCheck -AppleLanguages "(en)" -AppleLocale en_AU "$@" >/dev/null
+            sleep "$wait"
+            xcrun simctl io "$ID" screenshot "/tmp/shots/$name.png" 2>/dev/null
+          }
+          share() {
+            rm -rf "$RUNNER_TEMP/out" && mkdir -p "$RUNNER_TEMP/out" && cd /tmp/shots
+            for f in *.png; do
+              sips -Z 1500 -s format jpeg -s formatOptions 80 "$f" --out "$RUNNER_TEMP/out/${f%.png}.jpg" >/dev/null
+            done
+            cp /tmp/shots/*.txt "$RUNNER_TEMP/out/" 2>/dev/null || true
+            cd "$RUNNER_TEMP/out" && git init -q && git checkout -q -b shots && git add . \
+              && git -c user.name=ui-check -c user.email=ui-check@users.noreply.github.com commit -qm "Simulator pictures" \
+              && git push -q -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "shots:temp-ui-shots-${{ matrix.part }}"
+            cd "$GITHUB_WORKSPACE"
+          }
+          many() { for s in "$@"; do pic "$PRE-$s" ${WAIT:-14} -uiScreen "$s" $EXTRA; done; share; }
+          case "${{ matrix.part }}" in
+          touch*)
+            start "$(pick iPad 11-inch)"
+            xcrun simctl ui "$ID" appearance dark || true
+            defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true || true
+            ( while true; do sleep 3; if [ -f /tmp/shots/sample-now ]; then rm /tmp/shots/sample-now; P=$(pgrep -n -f GarlicTransfer.app/GarlicTransfer); sample $P 2 -f /tmp/main.txt >/dev/null 2>&1; { echo "MAIN $(date +%T)"; sed -n '/Call graph/,/Thread_/p' /tmp/main.txt | head -5; grep -n "main-thread" -A45 /tmp/main.txt | cut -c1-170 | head -60; } >> /tmp/shots/notes.txt; fi; done ) &
+            ( while true; do sleep 12; P=$(pgrep -n -f GarlicTransfer.app/GarlicTransfer) || continue; C=$(ps -o %cpu= -p $P | cut -d. -f1)
+              if [ "${C:-0}" -gt 60 ]; then sample $P 2 -f /tmp/hot.txt >/dev/null 2>&1; { echo "HOT $C% $(date +%T)"; sed -n '/Call graph/,/Total number/p' /tmp/hot.txt | grep -oE "[0-9]+ [^ ].*in (GarlicTransfer|SwiftUI|SwiftUICore)" | grep GarlicTransfer | grep -v "main\|thunk" | sort -k1 -n -r | awk '!x[$0]++' | head -8; } >> /tmp/shots/notes.txt; fi; done ) &
+            ( last=""; same=0; while true; do sleep 10; now=$(cksum /tmp/shots/notes.txt 2>/dev/null || true); if [ "$now" = "$last" ]; then same=$((same+1)); else same=0; fi; last="$now"
+              if [ $same -ge 4 ] && [ $((same % 4)) = 0 ]; then P=$(pgrep -n -f GarlicTransfer.app/GarlicTransfer) || continue; { echo "LOAD $(date +%T) $(uptime | sed "s/.*load/load/")"; ps -Ao %cpu=,state=,comm= -r | head -6 | sed "s#/.*/##"; } >> /tmp/shots/stuck.txt; sample $P 2 -f /tmp/stuck.txt >/dev/null 2>&1; { echo "STUCK $(date +%T) state $(ps -o state=,%cpu= -p $P)"; grep -n "main-thread" -A70 /tmp/stuck.txt | cut -c1-190 | head -80; } >> /tmp/shots/stuck.txt; cp /tmp/stuck.txt "/tmp/shots/sample-$(date +%H%M%S).txt"; fi; done ) &
+            pic 00-warmup 70 -uiScreen covers -uiLandscape
+            for i in $(seq 1 12); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); echo "WAIT $(date +%T) load $L" >> /tmp/shots/notes.txt; [ "$L" -lt 12 ] && break; sleep 10; done
+            for t in $(cat TouchCheck/${{ matrix.part }}.txt); do
+              [ $t = testScreensLight ] && xcrun simctl ui "$ID" appearance light
+              xcodebuild test-without-building -scheme TouchCheck -project GarlicTransfer.xcodeproj -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+                -only-testing:"TouchCheck/TouchCheck/$t" > "/tmp/$t.log" 2>&1 || true
+              if grep -q "failed to initialize" "/tmp/$t.log"; then
+                xcodebuild test-without-building -scheme TouchCheck -project GarlicTransfer.xcodeproj -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
+                  -only-testing:"TouchCheck/TouchCheck/$t" > "/tmp/$t.log" 2>&1 || true
+              fi
+              { echo "== $t"; grep -E "error:|Test Case|crash|failed" "/tmp/$t.log" | tail -15; } >> /tmp/shots/notes.txt
+              share || true
+            done ;;
+          pad1|pad2)
+            start "$(pick iPad 11-inch)"
+            xcrun simctl ui "$ID" appearance dark || true
+            PRE=pad; EXTRA="-uiLandscape"
+            pic 00-warmup 60 -uiScreen covers -uiLandscape
+            if [ "${{ matrix.part }}" = pad1 ]; then
+              many covers game gameold connecting power pick
+              pic pad-list 14 -uiScreen list -uiLandscape -gamesAsList YES
+              many pickcovers pickmore copying closing arrived getproblem
+              many bar waitbar send sendnow sendold getting steps
+              many sending sent dashboard finished problem work worked failed paused
+            else
+              many garlic accounts console settings icons storage
+              many about log credits legal privacy terms background themes
+              many activity swap swapsave region encrypt facts
+              pic pad-startget 14 -uiScreen start -uiGet -uiLandscape
+              many findid resign delete editor start textsize
+              xcrun simctl ui "$ID" appearance light; PRE=light
+              many covers game pick dashboard steps
+            fi ;;
+          tall)
+            start "$(pick iPad mini)"
+            xcrun simctl ui "$ID" appearance dark || true
+            PRE=tall; EXTRA=""
+            pic 00-warmup 60 -uiScreen covers
+            many covers game pick dashboard send sendnow work storage settings
+            pic tall-list 14 -uiScreen list -gamesAsList YES
+            share ;;
+          cpu)
+            start "$(pick iPad 11-inch)"
+            for s in covers list game settings storage steps copying dashboard activity editor; do
+              pic "cpu-$s" 40 -uiScreen $s
+              P=$(pgrep -n -f GarlicTransfer.app/GarlicTransfer); A=$(ps -o time= -p $P); sleep 10; B=$(ps -o time= -p $P)
+              echo "$s $A -> $B in 10 s" | tee -a /tmp/shots/notes.txt
+              sample $P 3 -f /tmp/sample.txt >/dev/null 2>&1 || true
+              { echo "== $s"; sed -n '/Call graph/,/Total number/p' /tmp/sample.txt | grep -E "GarlicTransfer|SwiftUI" | grep -oE "[0-9]+ [^ ].*in (GarlicTransfer|SwiftUI|SwiftUICore)" | sort -k1 -n -r | awk '!x[$0]++' | head -25; } >> /tmp/shots/notes.txt
+              share
+            done ;;
+          esac
+        env:
+          TOKEN: ${{ github.token }}

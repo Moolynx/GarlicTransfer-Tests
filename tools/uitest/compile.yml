@@ -1,0 +1,21 @@
+name: Compile
+on:
+  push:
+    branches: [compile]
+jobs:
+  compile:
+    runs-on: MAC
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
+      - name: Project
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Compile
+        run: |
+          set -o pipefail
+          xcodebuild build -scheme GarlicTransfer -project GarlicTransfer.xcodeproj -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO | grep -E "error:|warning: |BUILD"

@@ -1,0 +1,163 @@
+"""A made-up GarlicSaves for the screen tests. It knows nothing of the real one but its addresses and answers."""
+import hashlib, io, json, re, struct, sys, threading, time, uuid, zipfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+jobs, uploads, lock = {}, {}, threading.Lock()
+LOG = open(sys.argv[2], "a") if len(sys.argv) > 2 else sys.stderr
+SLOW = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
+fail_next = {"n": 0}
+
+
+def log(*words):
+    print(time.strftime("%H:%M:%S"), *words, file=LOG, flush=True)
+
+
+def sfo(game, account):
+    fields = [("ACCOUNT_ID", 0x0004, bytes.fromhex(account)), ("MAINTITLE", 0x0204, b"Made-up Game\0"), ("SUBTITLE", 0x0204, b"Day 12\0"), ("TITLE_ID", 0x0204, game.encode() + b"\0")]
+    names = values = index = b""
+    for name, kind, value in fields:
+        index += struct.pack("<HHIII", len(names), kind, len(value), len(value) + 2, len(values))
+        names += name.encode() + b"\0"
+        values += value + b"\0\0"
+    start = 20 + len(index)
+    return b"\0PSF" + bytes([1, 1, 0, 0]) + struct.pack("<III", start, start + len(names), len(fields)) + index + names + values
+
+
+def image(name, size, inside):
+    data = bytearray(hashlib.sha256(inside).digest() * (size // 32 + 1))[:size]
+    data[0] = 2
+    data[0x800:0x808] = b"pfsSKKey"
+    return bytes(data)
+
+
+def decrypt(files):
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in files:
+            assert data[0x800:0x808] == b"pfsSKKey", f"{name} is no save"
+            game = "PPSA99999" if "other" in name else "PPSA12345"
+            note = {"schema_version": 1, "platform": "PS5", "title_id": game, "encrypted_name": name, "original_image_size_bytes": len(data)}
+            z.writestr(name + "/chives.json", json.dumps(note))
+            z.writestr(name + "/data/slot.bin", hashlib.sha256(data).hexdigest().encode() + struct.pack("<i", 12450) + b"x" * 4000)
+            z.writestr(name + "/sce_sys/keystone", b"k" * 96)
+            z.writestr(name + "/sce_sys/param.sfo", sfo(game, "f0debc9a78563412"))
+    return out.getvalue()
+
+
+def encrypt(files, account):
+    """The files are ZIPs of folders, or one ZIP with all of them."""
+    out, saves = io.BytesIO(), {}
+    def look(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            for entry in z.namelist():
+                if entry.lower().endswith(".zip"): look(z.read(entry))
+            for note in [n for n in z.namelist() if n.endswith("chives.json")]:
+                home, info = note[: -len("chives.json")], json.loads(z.read(note))
+                inside = b"".join(n[len(home):].encode() + z.read(n) for n in sorted(z.namelist()) if n.startswith(home) and not n.endswith("/"))
+                saves[info["encrypted_name"]] = (info["original_image_size_bytes"], inside)
+                log("  encrypt", info["encrypted_name"], "for", account[:2] + "…", "sha", hashlib.sha256(inside).hexdigest()[:8], "99999" if struct.pack("<i", 99999) in inside else "as it was")
+    for _, data in files: look(data)
+    assert saves, "no save inside"
+    with zipfile.ZipFile(out, "w") as z:
+        for name, (size, inside) in saves.items(): z.writestr(name, image(name, size, inside))
+    return out.getvalue()
+
+
+def unpack(name, data):
+    if data[:4] == b"PK\x03\x04":
+        with zipfile.ZipFile(io.BytesIO(data)) as z: return [(n.split("/")[-1], z.read(n)) for n in z.namelist() if not n.endswith("/")]
+    return [(name, data)]
+
+
+class Garlic(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    def log_message(self, *words): pass
+
+    def body(self):
+        if self.headers.get("Transfer-Encoding", "").lower() == "chunked":
+            data = b""
+            while True:
+                size = int(self.rfile.readline().strip() or b"0", 16)
+                if size == 0: self.rfile.readline(); return data
+                data += self.rfile.read(size); self.rfile.readline()
+        return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+
+    def give(self, value, status=200, kind="application/json"):
+        data = value if isinstance(value, bytes) else json.dumps(value).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/api/v1/stats":
+            return self.give({"queued": 4, "workers_online": 9, "timestamp": time.time(), "free_queued": 3, "free_running": 1, "free_queue_closed": False, "priority_queued": 1, "priority_running": 2, "online_now": 31, "total_users": 900,
+                              "stats": {"done": 90, "failed": 10, "total": 100, "spm": 2.5}, "op_stats": [{"operation": "decrypt", "done": 50, "failed": 5, "total": 55}]})
+        if path == "/api/v1/account":
+            return self.give({"username": "tester", "supporter": True, "supporter_until": "2030-01-01T00:00:00Z", "subscription_type": "monthly"}) if self.headers.get("X-Worker-Key") else self.give({"error": "no key"}, 401)
+        part = re.fullmatch(r"/api/v1/jobs/(\w+)(/result)?", path)
+        if part and part[1] in jobs:
+            job = jobs[part[1]]
+            if self.headers.get("X-Job-Token") != "token-" + part[1]: return self.give({"error": "wrong token"}, 403)
+            if part[2]: log("result of", part[1], len(job["result"])); return self.give(job["result"], kind="application/octet-stream")
+            age = time.time() - job["made"]
+            if job["keys"]: return self.give({"status": "done"})
+            if age < 1 * SLOW: return self.give({"status": "queued", "queue_position": 3, "queue_total": 9})
+            if age < 3 * SLOW: return self.give({"status": "running", "logs": [{"msg": "Mounting"}]})
+            return self.give({"status": "failed", "error": job["error"]} if job["error"] else {"status": "done", "logs": [{"msg": "Mounting"}, {"msg": "Done"}]})
+        log("?", path)
+        self.give({"error": "not found"}, 404)
+
+    def do_POST(self):
+        path, body = self.path.split("?")[0], self.body()
+        if not self.headers.get("X-Worker-Key"): return self.give({"error": "sign in"}, 401)
+        if path == "/test/fail": fail_next["n"] = int(body or b"1"); return self.give({"ok": True})
+        if path == "/api/upload/init":
+            ask, name = json.loads(body), str(uuid.uuid4())
+            uploads[name] = {"name": ask["filename"], "size": ask["total_size"], "parts": {}}
+            log("upload", ask["filename"], ask["total_size"])
+            return self.give({"upload_id": name})
+        part = re.fullmatch(r"/api/upload/([\w-]+)/chunk/(\d+)", path)
+        if part:
+            uploads[part[1]]["parts"][int(part[2])] = body
+            time.sleep(0.2 * SLOW)
+            return self.give({"ok": True, "index": int(part[2])})
+        part = re.fullmatch(r"/api/upload/([\w-]+)/complete", path)
+        if part:
+            up = uploads[part[1]]
+            up["data"] = b"".join(up["parts"][i] for i in sorted(up["parts"]))
+            assert len(up["data"]) == up["size"]
+            return self.give({"ok": True, "upload_id": part[1]})
+        if path == "/api/v1/jobs":
+            mark = re.search(r"boundary=\"?([^\";]+)", self.headers["Content-Type"])[1].encode()
+            fields, files = {}, []
+            for piece in body.split(b"--" + mark)[1:-1]:
+                head, data = piece[2:-2].split(b"\r\n\r\n", 1)
+                name = re.search(rb'name="([^"]*)"', head)[1].decode()
+                file = re.search(rb'filename="([^"]*)"', head)
+                if file: files.append((file[1].decode(), data))
+                else: fields[name] = data.decode()
+            for name in json.loads(fields.get("upload_ids", "[]")): files.append((uploads[name]["name"], uploads[name]["data"]))
+            kind, error, result = fields["operation"], None, b""
+            try:
+                if kind == "ppr_derive":
+                    a, b = bytes.fromhex(fields["client_value"]), bytes.fromhex(fields["server_value"])
+                    one, two = hashlib.sha256(a + b).hexdigest(), hashlib.sha256(b + a).hexdigest()
+                    result = json.dumps({"key1": one[:32], "nonce1": one[32:40], "key2": two[:32], "nonce2": two[32:40]}).encode()
+                elif kind == "decrypt": result = decrypt([f for name, data in files for f in unpack(name, data)])
+                elif kind == "encrypt": result = encrypt(files, fields["account_id"])
+                else: result = encrypt(files, fields["account_id"])
+            except Exception as problem: error = f"{type(problem).__name__}: {problem}"
+            if kind != "ppr_derive" and fail_next["n"] > 0: fail_next["n"] -= 1; error = "mount error"
+            with lock:
+                name = f"job_{len(jobs)}"
+                jobs[name] = {"made": time.time(), "result": result, "error": error, "keys": kind == "ppr_derive"}
+            log(name, kind, [(n, len(d)) for n, d in files], error or "")
+            return self.give({"job_id": name, "job_token": "token-" + name})
+        log("?", path)
+        self.give({"error": "not found"}, 404)
+
+
+ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Garlic).serve_forever()
