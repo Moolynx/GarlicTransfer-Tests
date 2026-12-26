@@ -77,7 +77,7 @@ enum Chain {
         Task.detached {
             do {
                 try await ps5.stop.run {
-                    var wait = LinkWait(120)
+                    var wait = LinkWait(400)
                     note("looks around: " + ((try ps5.search("SRCH")) == nil ? "nobody" : "found the iPad"))
                     _ = try ps5.search("LAUNCH4")
                     let command = try ps5.call(ports.command)

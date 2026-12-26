@@ -31,6 +31,8 @@ if V: s = sub(s, 'var stands: Bool { ', 'var stands: Bool { Chain.on || ')
 s = sub(s, '        var only: UInt32?\n', '        if UICheckSeed.active { return UICheckSeed.screen == "start" ? [] : [Chain.on ? Chain.console : UICheckSeed.console] }\n        var only: UInt32?\n')
 wr(p, s)
 
+p = '/App/WorkProgressStore.swift'; s = rd(p)
+wr(p, sub(s, 'private(set) var traces', 'var traces'))
 p = '/App/Model/Model.swift'; s = rd(p)
 s = sub(s, '        try? Disk.makeFolder(home)\n', '        if UICheckSeed.active { do { try UICheckSeed.write(home, files.urls(for: .documentDirectory, in: .userDomainMask)[0]) } catch { Chain.note("WRONG seed \\(error)") } }\n        try? Disk.makeFolder(home)\n')
 s = sub(s, '        library.load(from: home)\n', '        library.load(from: home)\n        UICheckSeed.animate(workProgress)\n')
@@ -61,7 +63,7 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         if screen == "start" { try? await Task.sleep(nanoseconds: 1_500_000_000); if ProcessInfo.processInfo.arguments.contains("-uiGet") { open(.get) }; return }
         if Chain.on { model.selectedConsole = Chain.console; return }
         model.selectedConsole = UICheckSeed.console
-        let onGame = ["game", "gameold", "problem", "send", "sendnow", "sendold", "getting", "work", "worked", "failed", "paused", "steps", "sending", "sent", "stepsmany", "sendingmany", "region", "delete", "facts", "editor", "encrypt", "finished"]
+        let onGame = ["game", "connected", "connectedwork", "trouble", "restore", "restoreplain", "gameold", "problem", "send", "sendnow", "sendold", "getting", "work", "worked", "failed", "paused", "steps", "sending", "sent", "stepsmany", "sendingmany", "region", "delete", "facts", "editor", "encrypt", "finished"]
         let settings: [String: SettingsPage] = ["settings": .appearance, "garlic": .garlicSaves, "accounts": .accounts, "console": .console, "storage": .storage, "oldcopies": .storage, "about": .about, "background": .background]
         let deep: [String: SettingsPage] = ["themes": .themes, "custom": .customTheme, "textsize": .textSize, "icons": .appIcon, "log": .log, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
         if onGame.contains(screen) { page = .game(kcd) }
@@ -94,6 +96,16 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         case "connecting", "power", "pick", "pickcovers", "pickmore", "copying", "closing", "arrived", "getproblem", "connect":
             lastKind = .get; model.uiCheckTransfer(screen); open(.get)
         case "dashboard": await pause(); dashboard = true
+        case "connected", "connectedwork":
+            lastKind = .get; model.uiCheckTransfer("pickmore")
+            if screen == "connectedwork" { model.uiCheckWork(coming: true); await pause(); open(.work) }
+        case "trouble": model.uiCheckTrouble(); open(.work)
+        case "restore", "restoreplain":
+            let all = model.gameEntries().first { $0.id == kcd }?.tops ?? []
+            if let entry = screen == "restore" ? all.first(where: { $0.edited != nil }) : all.first(where: { $0.editable != nil && $0.edited == nil }) {
+                if screen == "restore", let copy = entry.editable { model.backUpNow(copy.id); while model.busy { await pause() } }
+                open(.backups(entry))
+            }
         case "region": open(.region)
         case "delete": if let entry = edited() { question = model.question(deleting: entry) }
         case "facts": if let entry = edited() { open(.facts(entry)) }

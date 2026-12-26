@@ -1,9 +1,9 @@
 #!/bin/bash
 # Test copy of the core: real files plus Linux stand-ins for Apple-only calls.
 R=/home/claude/garlictransfer-ios; D=/home/claude/swift/core
-mkdir -p $D/Sources $D/Tests
-rsync -a --delete --exclude LinuxStandIns.swift $R/Sources/ $D/Sources/
-rsync -a --delete $R/Tests/ $D/Tests/
+
+rm -rf $D/Sources $D/Tests; cp -R $R/Sources $D/Sources
+cp -R $R/Tests $D/Tests
 cat > $D/Package.swift <<'P'
 // swift-tools-version: 5.9
 import PackageDescription

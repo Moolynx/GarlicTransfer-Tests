@@ -110,12 +110,12 @@ import GarlicCore
         for one in extra {try session(one.0,one.1,one.2)}
         var items:[WorkItem]=[]
         /// Files below a folder, as a ZIP in the place where a result belongs.
-        func result(_ id:UUID,_ content:[(String,Data)])throws->String {
+        func result(_ id:UUID,_ content:[(String,Data)],dates:[String:Date]=[:])throws->String {
             let inside=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true),place=directory.appendingPathComponent("Work/\(id.uuidString)/result",isDirectory:true)
             try fm.createDirectory(at:inside,withIntermediateDirectories:true);try fm.createDirectory(at:place,withIntermediateDirectories:true)
             // Written through the disk: the simulator reports no free memory.
             let parts=try content.enumerated().map {(index:Int,part:(String,Data))throws->ZipArchive.Item in
-                let url=inside.appendingPathComponent("\(index)");try part.1.write(to:url);return ZipArchive.Item(part.0,url)
+                let url=inside.appendingPathComponent("\(index)");try part.1.write(to:url);return ZipArchive.Item(part.0,url,date:dates[part.0])
             }
             try ZipArchive.pack(parts,to:place.appendingPathComponent("save.zip"))
             return "result/save.zip"
@@ -126,7 +126,10 @@ import GarlicCore
             if done {
                 item.state = .done;item.finished=Date().addingTimeInterval(-age)
                 if operation == .decrypt {
-                    item.output=try result(item.id,[("chives.json",Data("{}".utf8)),("sce_sys/param.sfo",sfo(name)),("sce_sys/keystone",Data(count:96)),("playline0.whs",bytes(megabytes*1_000_000)),("slot.json",Data("{}".utf8))])
+                    // The first save has as many files as the ones of the real game, with their dates.
+                    let many=name.hasPrefix("Trosky region, day 12") ? (13...372).filter{$0%30 != 24}.map{(String(format:"autosave%03d.whs",$0),Data(count:9000+$0*37%900))} : []
+                    let dates=Dictionary(uniqueKeysWithValues:many.enumerated().map{($1.0,Date(timeIntervalSinceNow:-1500-Double(many.count-$0)*460))})
+                    item.output=try result(item.id,many+[("chives.json",Data("{}".utf8)),("sce_sys/param.sfo",sfo(name)),("sce_sys/keystone",Data(count:96)),("playline0.whs",bytes(megabytes*1_000_000)),("slot.json",Data("{}".utf8))],dates:dates)
                     item.owner=account
                 } else {
                     let place=directory.appendingPathComponent("Work/\(item.id.uuidString)/result",isDirectory:true)
@@ -154,7 +157,7 @@ import GarlicCore
         // Work on an earlier copy, so its group starts open.
         let past=try add(files[5],.decrypt,done:true,name:"Trosky region, day 9",megabytes:6,age:80_000,batch:UUID())
         if ["sendold","gameold"].contains(screen) {_=try add(files[5],.encrypt,done:true,megabytes:6,age:70_000,parent:past,batch:UUID())}
-        if ["paused","work","getting"].contains(screen) {_=try add(files[4],.decrypt,done:false,batch:day)}
+        if ["paused","work","getting","connectedwork","trouble"].contains(screen) {_=try add(files[4],.decrypt,done:false,batch:day)}
         if screen=="failed" {
             _=try add(files[4],.decrypt,done:false,batch:day);items[items.count-1].state = .failed;items[items.count-1].trouble="GarlicSaves could not mount this save"
             _=try add(files[3],.decrypt,done:false,batch:day)
