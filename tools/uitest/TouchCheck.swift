@@ -145,10 +145,10 @@ final class TouchCheck:XCTestCase {
     func testGameTop() {
         launch("game",["-otherFolder"])
         has("Trosky region",wait:90);Thread.sleep(forTimeInterval:8);shot("a0-game")
-        for name in ["Games","PS5 ready","Get Saves","Swap / Region","Activity","Settings","Manage","Upload to PS5","Select"] {has(name,wait:3)}
+        for name in ["Games","PS5 ready","Get Saves","Region / Re-sign","Activity","Settings","Manage","Upload to PS5","Select"] {has(name,wait:3)}
         tap("Manage",wait:8);shot("a1-manage",after:1);has("Decrypt All",wait:4);has("Delete Game",wait:4);away()
         tap("Get Saves",wait:8);shot("a2-get",after:1);has("Import from PS5",wait:4);away()
-        tap("Swap / Region",wait:8);shot("a3-swap",after:1);has("Change Region",wait:4);away()
+        tap("Region / Re-sign",wait:8);shot("a3-swap",after:1);has("Change Region",wait:4);away()
         _=starts("PS5 ready",wait:8);shot("a4-dashboard",after:3);has("Workers online",wait:6)
         app.coordinate(withNormalizedOffset:CGVector(dx:0.15,dy:0.8)).tap();Thread.sleep(forTimeInterval:2);hasNot("Workers online")
         tap("Select",wait:8);shot("a5-select",after:2);has("Select All",wait:4);tap("Done",wait:8);has("Manage",wait:5)
@@ -724,6 +724,76 @@ final class TouchCheck:XCTestCase {
         launch("work");has("Decrypting 4 Saves",wait:90);tap("Details",wait:6);shot("j6-several",after:2)
     }
 
+    /// Every step of putting a shared save in place of one's own.
+    /// Taps the last row on screen with these words.
+    func row(_ words:String,wait:Double=12) {
+        let end=Date().addingTimeInterval(wait)
+        while Date()<end {
+            if let one=flat().filter({$0.label.contains(words) && !$0.frame.isEmpty && $0.frame.height<230 && app.frame.contains(CGPoint(x:$0.frame.midX,y:$0.frame.midY)) && $0.elementType != .textField}).map(\.frame).last {
+                press(at:CGPoint(x:one.midX,y:one.midY));note("pressed "+words);Thread.sleep(forTimeInterval:2);return
+            }
+            Thread.sleep(forTimeInterval:0.5)
+        }
+        note("NOT ON SCREEN "+words)
+    }
+    func look(for words:String) {
+        let field=app.textFields["Search any PS5 game"].firstMatch
+        if app.buttons["Clear search"].exists {tap("Clear search",wait:3)}
+        guard field.waitForExistence(timeout:8) else{note("MISSING search");return}
+        field.tap();keyboard();app.typeText(words+"\n");note("typed "+words);Thread.sleep(forTimeInterval:3)
+    }
+    func openCommunity() {tap("Get Saves",wait:60);has("Saves other players shared",wait:6);tap("Import from Community",wait:6)}
+    func testCommunity() {
+        launch("covers");has("Kingdom Come",wait:120);Thread.sleep(forTimeInterval:6)
+        tap("Get Saves",wait:8);shot("c0-menu",after:1);tap("Import from Community",wait:6)
+        has("3 shared saves",wait:30);has("no shared saves",wait:20);has("Pick a game to see its shared saves",wait:3);shot("c1-games",after:3)
+        row("Kingdom Come");has("Hardcore, Trosky done",wait:10);has("Pick a shared save",wait:4);hasNot("Uploading it");shot("c2-saves",after:1)
+        row("100% complete");has("Uploading it replaces your",wait:20);has("Your other saves and your settings stay",wait:3);shot("c3-chosen",after:1)
+        row("ASTRO BOT");row("All bots rescued");has("Uploading it replaces the save on your PS5",wait:20);has("You have no copy of your own save",wait:4);has("Download My Save",wait:2);shot("c4-warning",after:1)
+        look(for:"kingdom come");has("Other Games",wait:8);has("PPSA21704",wait:3);shot("c5-search",after:2)
+        row("PPSA21704");has("-2 points",wait:10);row("all shops open");has("changes its region to American",wait:20);has("Uploading it replaces your",wait:8);shot("c6-region",after:1)
+        look(for:"god of war ragnar");row("PPSA08330");row("Story complete");has("so nothing is replaced",wait:20);hasNot("You have no copy");shot("c7-new",after:1)
+        look(for:"zzzz");has("No game has that name",wait:6)
+    }
+    func testCommunityNarrow() {
+        launch("communitysave",["-narrow"]);has("Uploading it replaces your",wait:120);shot("cn1-save",after:3)
+        tap("Community",wait:8);has("Search",wait:4);shot("cn2-games",after:3);row("ASTRO BOT");row("All bots rescued");has("You have no copy of your own save",wait:20);shot("cn3-warning",after:2)
+        launch("game",["-narrow"]);has("Trosky region",wait:90);row("Trosky region, day 12");has("Changed",wait:15);shot("cn4-files",after:4)
+        launch("communitysave",["-twoUsers"]);has("Uploading it replaces your",wait:120);tap("Prepare for My PS5",wait:5);has("Who Is It For?",wait:8);has("Guest",wait:2);has("has a copy here",wait:2);shot("cu1-who",after:1);tap("Cancel",wait:4);hasNot("Who Is It For?")
+        launch("communitysave",["-light"]);has("Uploading it replaces your",wait:120);shot("cl1-light",after:3)
+    }
+    /// From the shared save to the PS5, and what really arrives there is in the notes.
+    func uploadShared(_ shots:String) {
+        tap("Prepare for My PS5",wait:8);shot(shots+"-preparing",after:1);allow()
+        has("Upload to PS5",wait:120);Thread.sleep(forTimeInterval:3);shot(shots+"-upload",after:1);tapWide("Upload to PS5");has("Sent to your PS5",wait:240);shot(shots+"-sent",after:1);tap("Done",wait:8);shot(shots+"-after",after:3)
+    }
+    func testCommunityChain() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cc0-decrypting")
+        openCommunity();has("2 shared saves",wait:30);row("PPSA12345");row("100% complete");has("Uploading it replaces your",wait:30);has("and adds 1 save",wait:2);has("Your other saves and your settings stay",wait:2);shot("cc1-chosen",after:1)
+        uploadShared("cc2")
+    }
+    func testCommunityRegion() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cr0-decrypting")
+        openCommunity();look(for:"unknown game");row("PPSA12346");row("The other region");has("changes its region to American",wait:30);shot("cr1-chosen",after:1)
+        uploadShared("cr2")
+    }
+    /// The PS5 has a save of this game, but the app has no copy of it.
+    func testCommunityOnly() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("co0-decrypting")
+        openCommunity();row("PPSA99999");row("Everything unlocked");has("You have no copy of your own save",wait:30);shot("co1-chosen",after:1)
+        uploadShared("co2")
+    }
+    func testCommunityNew() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cw0-decrypting")
+        openCommunity();look(for:"god of war ragnar");row("PPSA08330");row("Story complete");has("so nothing is replaced",wait:30);shot("cw1-chosen",after:1)
+        uploadShared("cw2")
+    }
+    func testCommunityImport() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("ci0-decrypting")
+        openCommunity();row("PPSA12345");row("100% complete");has("Uploading it replaces your",wait:30);tap("Import",wait:8);has("Not on your PS5 yet",wait:60);has("game.whs",wait:30);shot("ci1-imported",after:3)
+        tap("Upload to PS5",wait:8);shot("ci2-upload",after:4);tapWide("Upload to PS5");has("Sent to your PS5",wait:300);shot("ci3-sent",after:1);tap("Done",wait:8);shot("ci4-after",after:3)
+    }
+
     // MARK: Pictures of every screen
 
 
@@ -747,7 +817,7 @@ final class TouchCheck:XCTestCase {
         pictures(["select","dashboard","sendmany","stepsmany","game"],["-light"],"l");pictures(["list","selectlist"],["-gamesAsList","YES","-light"],"l")
     }
     func testScreensA() {pictures(["covers","game","gameold","connecting","power","pick","pickcovers","pickmore","copying","closing","arrived","getproblem","bar","waitbar","send","sendnow","sendold","getting"]);pictures(["list"],["-gamesAsList","YES"])}
-    func testScreensB() {pictures(["steps","sending","sent","dashboard","finished","problem","work","worked","failed","paused","activity","swap","swapsave","region","encrypt","facts","resign","delete","editor"])}
+    func testScreensB() {pictures(["steps","sending","sent","dashboard","finished","problem","work","worked","failed","paused","activity","community","communitysave","region","encrypt","facts","resign","delete","editor"])}
     func testScreensC() {pictures(["start","garlic","accounts","console","settings","icons","storage","about","log","credits","legal","privacy","terms","background","themes","custom","textsize","findid"])}
     func testScreensLight() {pictures(["game","facts","covers"],["-light"],"l")}
     /// Back to all games, before and after a visit to the home screen.

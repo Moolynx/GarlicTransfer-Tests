@@ -41,10 +41,10 @@ p = '/App/Model/ModelConsoles.swift'; s = rd(p)
 s = sub(s, '    var knowsPS5: Bool { ', '    var knowsPS5: Bool { (UICheckSeed.active && !Chain.on) || ')
 s = s.replace('(UICheckSeed.active && !Chain.on) || selectedConsole.map { PS5Memory.exists($0.host, in: ps5Folder) } ?? false }', '(UICheckSeed.active && !Chain.on) || (selectedConsole.map { PS5Memory.exists($0.host, in: ps5Folder) } ?? false) }')
 wr(p, s)
-p = '/App/SwapPage.swift'; s = rd(p)
-s = sub(s, 'try await model.garlic.communitySaves(title:game.id,firstPageOnly:true)', 'try await UICheckSeed.active ? UICheckSeed.shared(game.id) : model.garlic.communitySaves(title:game.id,firstPageOnly:true)')
-s = sub(s, 'try await model.garlic.communitySaves(title:value.id)', 'try await UICheckSeed.active ? UICheckSeed.shared(value.id) : model.garlic.communitySaves(title:value.id)')
-s = sub(s, '                try await model.garlic.downloadCommunitySave(save,to:zip)', '                if UICheckSeed.active {try UICheckSeed.sharedZIP(zip)} else {try await model.garlic.downloadCommunitySave(save,to:zip)')
+p = '/App/CommunityPage.swift'; s = rd(p)
+s = sub(s, 'try await model.garlic.communitySaves(title:next,firstPageOnly:true).count', 'try await (UICheckSeed.pretends ? UICheckSeed.shared(next) : model.garlic.communitySaves(title:next,firstPageOnly:true)).count')
+s = sub(s, 'try await model.garlic.communitySaves(title:value)', 'try await UICheckSeed.pretends ? UICheckSeed.shared(value) : model.garlic.communitySaves(title:value)')
+s = sub(s, '                try await model.garlic.downloadCommunitySave(save,to:zip)', '                if UICheckSeed.pretends {try UICheckSeed.sharedZIP(zip,save.titleID)} else {try await model.garlic.downloadCommunitySave(save,to:zip)')
 i = s.index('try await model.garlic.downloadCommunitySave(save,to:zip)'); j = i; depth = 0; k = s.index('{', i); depth = 0
 while True:
     if s[k] == '{': depth += 1
@@ -55,6 +55,7 @@ while True:
 s = s[:k + 1] + '}' + s[k + 1:]
 wr(p, s)
 
+open(R + '/App/Resources/PS5Regions.tsv', 'a', encoding='utf-8').write('\nPPSA12345\t99999999\tUS\tUnknown Game\nPPSA12346\t99999999\tEU\tUnknown Game\n')
 p = '/App/AppShell.swift'; s = rd(p)
 s = sub(s, '@main struct GarlicTransferApp: App {\n', '@main struct GarlicTransferApp: App {\n    @UIApplicationDelegateAdaptor(UICheckDelegate.self) private var uiCheckDelegate\n')
 s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
@@ -75,7 +76,9 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         let settings: [String: SettingsPage] = ["settings": .appearance, "garlic": .garlicSaves, "accounts": .accounts, "console": .console, "storage": .storage, "oldcopies": .storage, "about": .about, "background": .background]
         let deep: [String: SettingsPage] = ["themes": .themes, "custom": .customTheme, "textsize": .textSize, "icons": .appIcon, "log": .log, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
         if onGame.contains(screen) { page = .game(kcd) }
-        if screen == "swap" { page = .swap }
+        if screen == "community" { page = .community }
+        model.knownGames[UICheckSeed.console.host] = [kcd, "PPSA21564", "PPSA14251"]
+        if model.consoleUsers.isEmpty { model.consoleUsers = [PS5User(id: "0x1a2b3c4d", name: "Player One", uuid: nil, account: "81985529216486895")!] }\n        if ProcessInfo.processInfo.arguments.contains("-twoUsers") { model.consoleUsers.append(PS5User(id: "0x2b3c4d5e", name: "Guest", uuid: nil, account: "1311768467463790320")!) }
         if screen == "activity" { page = .activity }
         if let next = settings[screen] { openSettings(next) }
         if let next = deep[screen] { openSettings(next.home); settingsPath = next.path }
@@ -121,10 +124,10 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         case "editor": if let save = saves.first(where: { $0.kind == .decrypted && $0.slot == "sdimg_playline0" }) { editing = EditorRequest(copy: save.id, path: "playline0.whs", title: model.title(of: save)) }
         case "encrypt": open(.account(HandoffDraft(operation: .encrypt, scopedIDs: Set(saves.filter { $0.kind == .decrypted && $0.slot.contains("playline") }.map(\\.id)), thenUpload: true)))
         case "resign": resign()
-        case "swapsave":
-            page = .swap
-            swap.open(SwapGame(id: kcd, name: GameTitles.name(kcd)), model: model); await pause()
-            if let first = swap.saves.first { swap.choose(first, model: model) }
+        case "communitysave":
+            page = .community
+            community.open(kcd, model: model); await pause()
+            if let first = community.saves.first { community.choose(first, model: model) }
         default: break
         }
     }

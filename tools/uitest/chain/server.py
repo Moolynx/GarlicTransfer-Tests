@@ -55,11 +55,29 @@ def encrypt(files, account):
                 home, info = note[: -len("chives.json")], json.loads(z.read(note))
                 inside = b"".join(n[len(home):].encode() + z.read(n) for n in sorted(z.namelist()) if n.startswith(home) and not n.endswith("/"))
                 saves[info["encrypted_name"]] = (info["original_image_size_bytes"], inside)
-                log("  encrypt", info["encrypted_name"], "for", account[:2] + "…", "sha", hashlib.sha256(inside).hexdigest()[:8], "99999" if struct.pack("<i", 99999) in inside else "as it was")
+                if b"\7" * 8 in inside: log("  WRONG, still says who shared it")
+                log("  encrypt", info["title_id"], "key", inside.split(b"keystone")[1][:1].decode(), info["encrypted_name"], "for", account[:2] + "…", "sha", hashlib.sha256(inside).hexdigest()[:8], "99999" if struct.pack("<i", 99999) in inside else "as it was")
     for _, data in files: look(data)
     assert saves, "no save inside"
     with zipfile.ZipFile(out, "w") as z:
         for name, (size, inside) in saves.items(): z.writestr(name, image(name, size, inside))
+    return out.getvalue()
+
+
+# What people shared. The second game is the first one from another region.
+SHARED = {"PPSA12345": [(1, "100% complete, all quests", "Everything is done.", 41), (2, "Start of Kuttenberg", None, 12)], "PPSA12346": [(5, "The other region", "Done over there.", 9), (6, "Not so good", "", -2)],
+          "PPSA99999": [(7, "Everything unlocked", "", 5)], "PPSA08330": [(8, "Story complete", "", 1)]}
+
+
+def shared(game):
+    out = io.BytesIO()
+    slots = {"PPSA99999": [("sdimg_other", 2_500_000)], "PPSA08330": [("sdimg_gow1", 4_000_000)]}.get(game, [("sdimg_playline0", 12_000_000), ("sdimg_playline4", 5_000_000), ("sdimg_settings", 1_000_000)])
+    with zipfile.ZipFile(out, "w") as z:
+        for index, (name, size) in enumerate(slots):
+            z.writestr(name + "/chives.json", json.dumps({"schema_version": 1, "platform": "PS5", "title_id": game, "encrypted_name": name, "original_image_size_bytes": size}))
+            z.writestr(name + "/game.whs", b"shared" * (3000 - index * 500))
+            z.writestr(name + "/sce_sys/keystone", b"s" * 96)
+            z.writestr(name + "/sce_sys/param.sfo", sfo(game, "0707070707070707"))
     return out.getvalue()
 
 
@@ -107,6 +125,16 @@ class Garlic(BaseHTTPRequestHandler):
             if age < 1 * SLOW: return self.give({"status": "queued", "queue_position": 3, "queue_total": 9})
             if age < 3 * SLOW: return self.give({"status": "running", "logs": [{"msg": "Mounting"}]})
             return self.give({"status": "failed", "error": job["error"]} if job["error"] else {"status": "done", "logs": [{"msg": "Mounting"}, {"msg": "Done"}]})
+        if path.startswith("/api/v1/savedb"):
+            if not self.headers.get("X-Worker-Key"): return self.give({"error": "sign in"}, 401)
+            game = re.search(r"title_id=(\w+)", self.path)[1]
+            part = re.fullmatch(r"/api/v1/savedb/(\d+)/download", path)
+            if part:
+                if int(part[1]) not in [one[0] for one in SHARED.get(game, [])]: return self.give({"error": "not found"}, 404)
+                log("savedb download", part[1], game)
+                return self.give(shared(game), kind="application/zip")
+            log("savedb list", game)
+            return self.give({"entries": [{"id": i, "title": t, "title_id": game, "description": d, "platform": "ps5", "score": s} for i, t, d, s in SHARED.get(game, [])], "has_next": False})
         log("?", path)
         self.give({"error": "not found"}, 404)
 

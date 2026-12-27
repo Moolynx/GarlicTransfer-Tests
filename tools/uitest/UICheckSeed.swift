@@ -12,7 +12,7 @@ import GarlicCore
         return words[at+1]
     }
     /// A parameter file with every field a shared save needs.
-    static func fullSFO(_ slot:String,_ about:String)->Data {
+    static func fullSFO(_ slot:String,_ about:String,_ sharedGame:String="PPSA21705")->Data {
         func le(_ value:Int,_ width:Int)->[UInt8] {(0..<width).map {(byte:Int)->UInt8 in UInt8((value>>(8*byte)) & 255)}}
         func words(_ value:String)->[UInt8] {Array(value.utf8)+[0]}
         var fields:[(String,Int,[UInt8],Int)]=[]
@@ -21,7 +21,7 @@ import GarlicCore
         fields.append(("SAVEDATA_BLOCKS",0x0004,le(2048,8),8))
         fields.append(("SAVEDATA_DIRECTORY",0x0204,words(slot),64))
         fields.append(("SUBTITLE",0x0204,words(about),128))
-        fields.append(("TITLE_ID",0x0204,words("PPSA21705"),12))
+        fields.append(("TITLE_ID",0x0204,words(sharedGame),12))
         var keys:[UInt8]=[],data:[UInt8]=[],index:[UInt8]=[]
         for (key,kind,value,room) in fields {
             index+=le(keys.count,2);index+=le(kind,2)
@@ -36,19 +36,27 @@ import GarlicCore
         out+=index;out+=keys;out+=data
         return Data(out)
     }
+    /// The chain asks the made-up GarlicSaves instead.
+    nonisolated static var pretends:Bool {active && !Chain.on}
     static func shared(_ game:String)->[CommunitySave] {
-        guard game=="PPSA21705" else{return []}
-        return [CommunitySave(id:1,titleID:game,title:"100% complete, all quests",about:"Finished save with every side quest, all maps and codex pages. Henry level 30, before the point of no return.",score:41),
-                CommunitySave(id:2,titleID:game,title:"Start of Kuttenberg",about:"Just arrived, 12,000 groschen and good armour.",score:12),
-                CommunitySave(id:3,titleID:game,title:"Hardcore, Trosky done",about:"",score:3)]
+        func save(_ id:Int,_ title:String,_ about:String,_ score:Int)->CommunitySave {CommunitySave(id:id,titleID:game,title:title,about:about,score:score)}
+        switch game {
+        case "PPSA21705":return [save(1,"100% complete, all quests","Finished save with every side quest, all maps and codex pages. Henry level 30, before the point of no return.",41),
+                                 save(2,"Start of Kuttenberg","Just arrived, 12,000 groschen and good armour.",12),save(3,"Hardcore, Trosky done","",3)]
+        case "PPSA21704":return [save(4,"Kuttenberg, all shops open","",9),save(5,"Henry level 30","",-2)]
+        case "PPSA21564":return [save(6,"All bots rescued","",5)]
+        case "PPSA08330":return [save(7,"Story complete, everything maxed","",1)]
+        default:return []
+        }
     }
-    static func sharedZIP(_ file:URL)throws {
+    static func sharedZIP(_ file:URL,_ sharedGame:String)throws {
         let fm=FileManager.default
         var files:[(name:String,url:URL)]=[]
         for (slot,about,size) in [("playline0","Playline 1, day 48",6_000_000),("playline4","Playline 5, before the siege",5_000_000),("settings","Game settings",20_000)] {
             let folder=fm.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
             try fm.createDirectory(at:folder,withIntermediateDirectories:true)
-            for (name,data) in [("sce_sys/param.sfo",fullSFO(slot,about)),("sce_sys/keystone",Data(count:96)),("game.whs",Data(count:size))] {
+            let notes=Data("{\"schema_version\":1,\"platform\":\"PS5\",\"title_id\":\"\(sharedGame)\",\"encrypted_name\":\"sdimg_\(slot)\",\"original_image_size_bytes\":12000000}".utf8)
+            for (name,data) in [("chives.json",notes),("sce_sys/param.sfo",fullSFO(slot,about,sharedGame)),("sce_sys/keystone",Data(count:96)),("game.whs",Data(count:size))] {
                 let url=folder.appendingPathComponent(name.replacingOccurrences(of:"/",with:"_"))
                 try data.write(to:url);files.append((name:slot+"/"+name,url:url))
             }
