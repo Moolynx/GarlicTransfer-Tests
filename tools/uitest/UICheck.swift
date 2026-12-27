@@ -46,9 +46,9 @@ import GarlicCore
         let games:[(String,Int64,Int)]=[("PPSA21705",2019,0),("PPSA08664",2076,0),("PPSA14251",13,0),("PPSA02225",28,0),("PPSA01284",40,0),("PPSA01325",120,0),("PPSA01628",77,1),("PPSA01411",9,1),
             ("PPSA03284",55,0),("PPSA04609",12,0),("PPSA07950",31,0),("PPSA10664",400,0),("PPSA01341",18,0),("PPSA05664",5200,0)]
         let users=[("1a2b3c4d","Player One"),("2b3c4d5e","Guest")]
-        downloadProfiles=[PS5User(id:"0x"+users[0].0,name:users[0].1,uuid:nil,account:"81985529216486895")!,PS5User(id:"0x"+users[1].0,name:users[1].1,uuid:nil,account:nil)!]
+        consoleUsers=[PS5User(id:"0x"+users[0].0,name:users[0].1,uuid:nil,account:"81985529216486895")!,PS5User(id:"0x"+users[1].0,name:users[1].1,uuid:nil,account:nil)!]
         downloadEntries=games.enumerated().map {(index:Int,game:(String,Int64,Int))->PS5Game in
-            PS5Game(id:UInt32(index+1),game:game.0,user:downloadProfiles[game.2],size:game.1*1048576,folder:"")
+            PS5Game(id:UInt32(index+1),game:game.0,user:consoleUsers[game.2],size:game.1*1048576,folder:"")
         }
     }
     func uiCheckTransfer(_ screen:String) {

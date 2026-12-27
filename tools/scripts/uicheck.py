@@ -100,6 +100,11 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
             lastKind = .get; model.uiCheckTransfer("pickmore")
             if screen == "connectedwork" { model.uiCheckWork(coming: true); await pause(); open(.work) }
         case "trouble": model.uiCheckTrouble(); open(.work)
+        case "accounts": model.uiCheckGames()
+        case "import":
+            var bytes = Data(count: 1_048_576); bytes[0] = 2; bytes.replaceSubrange(0x800..<0x808, with: Data("pfsSKKey".utf8))
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("sdimg_playline7"); try? bytes.write(to: file)
+            await pause(); model.importPicked([file])
         case "restore", "restoreplain":
             let all = model.gameEntries().first { $0.id == kcd }?.tops ?? []
             if let entry = screen == "restore" ? all.first(where: { $0.edited != nil }) : all.first(where: { $0.editable != nil && $0.edited == nil }) {

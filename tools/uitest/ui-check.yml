@@ -4,6 +4,7 @@ on:
     branches: [temp-ui-check]
 permissions:
   contents: write
+  actions: read
 jobs:
   clean:
     if: contains(github.event.head_commit.message, 'clean')
@@ -14,23 +15,40 @@ jobs:
           for b in $(git ls-remote --heads origin 'temp-*' | sed 's#.*refs/heads/##'); do git push -q origin --delete "$b"; done
   pictures:
     if: "!contains(github.event.head_commit.message, 'clean')"
-    runs-on: macos-26-intel
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         part: PARTS
+        mac: [macos-26, macos-26-intel]
     steps:
+      # Both kinds of Mac are asked for. The first one that is free does the work, and a fast one goes first.
+      - name: Is another Mac doing this already?
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          MAC='${{ matrix.mac }}'; WANT="pictures (${{ matrix.part }}, "
+          [ "$MAC" = macos-26-intel ] && sleep 40
+          # A slow Mac leaves the work to a fast one. A fast one always works, it is done first even when it starts later.
+          OTHER=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=60" --jq ".jobs[]|select(.name|startswith(\"$WANT\"))|select(.name!=\"pictures (${{ matrix.part }}, $MAC)\")|select(.status==\"in_progress\")|.started_at")
+          GO=yes; [ "$MAC" = macos-26-intel ] && [ -n "$OTHER" ] && GO=no
+          echo "other: $OTHER go: $GO"; echo "go=$GO" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v6
+        if: steps.turn.outputs.go == 'yes'
       - name: Select Xcode 26.3
+        if: steps.turn.outputs.go == 'yes'
         run: sudo xcode-select --switch /Applications/Xcode_26.3.app/Contents/Developer
       - name: Project
+        if: steps.turn.outputs.go == 'yes'
         run: |
           set -euo pipefail
           curl -sSfL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
           unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Compile for the simulator
+        if: steps.turn.outputs.go == 'yes'
         run: |
           set -o pipefail
           if [[ "${{ matrix.part }}" == touch* ]]; then WHAT="build-for-testing -scheme TouchCheck"; else WHAT="build -scheme GarlicTransfer"; fi
@@ -38,6 +56,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
             | grep -E "error:|BUILD"
       - name: Picture each screen
+        if: steps.turn.outputs.go == 'yes'
         run: |
           mkdir -p /tmp/shots
           python3 TouchCheck/server.py 8099 /tmp/shots/server.txt 1 > /tmp/shots/server-errors.txt 2>&1 &
@@ -63,6 +82,7 @@ jobs:
             xcrun simctl io "$ID" screenshot "/tmp/shots/$name.png" 2>/dev/null
           }
           share() {
+            mkdir /tmp/sharing 2>/dev/null || return 0
             rm -rf "$RUNNER_TEMP/out" && mkdir -p "$RUNNER_TEMP/out" && cd /tmp/shots
             for f in *.png; do
               sips -Z 1500 -s format jpeg -s formatOptions 80 "$f" --out "$RUNNER_TEMP/out/${f%.png}.jpg" >/dev/null
@@ -71,6 +91,7 @@ jobs:
             cd "$RUNNER_TEMP/out" && git init -q && git checkout -q -b shots && git add . \
               && git -c user.name=ui-check -c user.email=ui-check@users.noreply.github.com commit -qm "Simulator pictures" \
               && git push -q -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "shots:temp-ui-shots-${{ matrix.part }}"
+            rmdir /tmp/sharing
             cd "$GITHUB_WORKSPACE"
           }
           many() { for s in "$@"; do pic "$PRE-$s" ${WAIT:-14} -uiScreen "$s" $EXTRA; done; share; }
@@ -84,6 +105,7 @@ jobs:
               if [ "${C:-0}" -gt 60 ]; then sample $P 2 -f /tmp/hot.txt >/dev/null 2>&1; { echo "HOT $C% $(date +%T)"; sed -n '/Call graph/,/Total number/p' /tmp/hot.txt | grep -oE "[0-9]+ [^ ].*in (GarlicTransfer|SwiftUI|SwiftUICore)" | grep GarlicTransfer | grep -v "main\|thunk" | sort -k1 -n -r | awk '!x[$0]++' | head -8; } >> /tmp/shots/notes.txt; fi; done ) &
             ( last=""; same=0; while true; do sleep 10; now=$(cksum /tmp/shots/notes.txt 2>/dev/null || true); if [ "$now" = "$last" ]; then same=$((same+1)); else same=0; fi; last="$now"
               if [ $same -ge 4 ] && [ $((same % 4)) = 0 ]; then P=$(pgrep -n -f GarlicTransfer.app/GarlicTransfer) || continue; { echo "LOAD $(date +%T) $(uptime | sed "s/.*load/load/")"; ps -Ao %cpu=,state=,comm= -r | head -6 | sed "s#/.*/##"; } >> /tmp/shots/stuck.txt; sample $P 2 -f /tmp/stuck.txt >/dev/null 2>&1; { echo "STUCK $(date +%T) state $(ps -o state=,%cpu= -p $P)"; grep -n "main-thread" -A70 /tmp/stuck.txt | cut -c1-190 | head -80; } >> /tmp/shots/stuck.txt; cp /tmp/stuck.txt "/tmp/shots/sample-$(date +%H%M%S).txt"; fi; done ) &
+            ( while true; do sleep 100; share; done ) &
             pic 00-warmup 70 -uiScreen covers -uiLandscape
             for i in $(seq 1 12); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); echo "WAIT $(date +%T) load $L" >> /tmp/shots/notes.txt; [ "$L" -lt 12 ] && break; sleep 10; done
             for t in $(cat TouchCheck/${{ matrix.part }}.txt); do
@@ -95,8 +117,8 @@ jobs:
                   -only-testing:"TouchCheck/TouchCheck/$t" > "/tmp/$t.log" 2>&1 || true
               fi
               { echo "== $t"; grep -E "error:|Test Case|crash|failed" "/tmp/$t.log" | tail -15; } >> /tmp/shots/notes.txt
-              share || true
-            done ;;
+              sleep 1; share || true
+            done; sleep 5; share ;;
           pad1|pad2)
             start "$(pick iPad 11-inch)"
             xcrun simctl ui "$ID" appearance dark || true
