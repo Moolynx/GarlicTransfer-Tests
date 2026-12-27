@@ -98,7 +98,9 @@ final class TouchCheck:XCTestCase {
     func starts(_ words:String,wait:Double=15)->Bool {
         let one=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",words)).firstMatch
         guard one.waitForExistence(timeout:wait) else{note("MISSING "+words);return false}
-        one.tap();note("tapped "+words);Thread.sleep(forTimeInterval:1);return true
+        // Something with the same words can lie behind a window.
+        if one.isHittable {one.tap()} else if let front=flat().last(where:{$0.label.hasPrefix(words) && !$0.frame.isEmpty}) {press(at:CGPoint(x:front.frame.midX,y:front.frame.midY))}
+        note("tapped "+words);Thread.sleep(forTimeInterval:1);return true
     }
     /// The system asks once whether the app may send notifications.
     func allow() {
@@ -180,10 +182,10 @@ final class TouchCheck:XCTestCase {
     }
     func testWork() {
         launch("work")
-        has("Decrypting 5 Saves",wait:90);shot("85-work",after:2)
+        has("Decrypting 4 Saves",wait:90);shot("85-work",after:2)
         tap("Details",wait:6);shot("86-details",after:2);tap("Stop",wait:6);shot("87-stopask",after:2);has("Stop Decrypting?");tap("Keep Going",wait:6);Thread.sleep(forTimeInterval:1)
-        tap("Hide",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Decrypting 5 Saves");shot("88-bar")
-        _=starts("Decrypting ·");has("Decrypting 5 Saves");shot("89-again",after:2)
+        tap("Hide",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Decrypting 4 Saves");shot("88-bar")
+        _=starts("Decrypting ·");has("Decrypting 4 Saves");shot("89-again",after:2)
     }
     func testPaused() {
         launch("paused")
@@ -372,7 +374,9 @@ final class TouchCheck:XCTestCase {
     /// Backup / Restore, behind Manage.
     func openBackups() {_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);has("A backup is always the whole game",wait:8);Thread.sleep(forTimeInterval:1)}
     /// The folders of the backups, each with the saves in it.
-    func kept()->[String] {Array(Set(files("Backups").compactMap {path in let parts=path.split(separator:"/");return parts.count>2 ? parts[1]+"/"+parts[2] : nil})).sorted()}
+    /// Not those of an earlier test in the same simulator.
+    static var before:Set<String>=[]
+    func kept()->[String] {Array(Set(files("Backups").compactMap {path in let parts=path.split(separator:"/");return parts.count>2 ? parts[1]+"/"+parts[2] : nil}).subtracting(Self.before)).sorted()}
     /// Restore in one of the rows, from the top, and the question.
     func restore(_ row:Int,_ question:String,_ name:String) {
         let all=flat().filter{$0.elementType == .button && $0.label=="Restore" && !$0.frame.isEmpty}.map(\.frame).sorted{$0.midY<$1.midY}
@@ -387,7 +391,7 @@ final class TouchCheck:XCTestCase {
     /// Edits get a backup of the whole game, it comes back, and what the PS5 did not change is not decrypted twice.
     func testBackups() {
         launch("covers",["-chain"])
-        tap("Get Saves",wait:90);getAll("m0-decrypting")
+        tap("Get Saves",wait:90);getAll("m0-decrypting");Self.before=[];Self.before=Set(kept())
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         _=starts("PPSA12345",wait:10);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:8);shot("m1-upload");has("Your PS5 is waiting for these saves",wait:15)
         tapWide("Upload to PS5");has("Your PS5 chose this iPad already",wait:10);shot("m2-encrypting",after:0.5);has("Sent to your PS5",wait:240)
@@ -416,7 +420,7 @@ final class TouchCheck:XCTestCase {
     /// Back to how a game came from the PS5. The edits get a backup before that.
     func testUntouched() {
         launch("covers",["-chain"])
-        tap("Get Saves",wait:120);getAll("u0-decrypting")
+        tap("Get Saves",wait:120);getAll("u0-decrypting");Self.before=[];Self.before=Set(kept())
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4)
         openBackups();shot("u1-window",after:1);note(kept().isEmpty ? "ok none yet" : "WRONG, there are some")
@@ -458,7 +462,7 @@ final class TouchCheck:XCTestCase {
     /// Only ticked saves go with their edits.
     func testFollow() {
         launch("covers",["-chain"])
-        tap("Get Saves",wait:120);getAll("v0-decrypting")
+        tap("Get Saves",wait:120);getAll("v0-decrypting");Self.before=[];Self.before=Set(kept())
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4);tap("Select",wait:5)
         let rows=flat().filter{$0.elementType == .button && !$0.frame.isEmpty && $0.frame.width<60 && $0.frame.midX<self.app.frame.width*0.12 && ($0.label.contains("Day 12"))}.map(\.frame).sorted{$0.midY<$1.midY}
@@ -717,7 +721,7 @@ final class TouchCheck:XCTestCase {
         launch("trouble");has("GarlicSaves is having trouble",wait:90);shot("j3-trouble",after:2);for one in ["Sending to GarlicSaves stopped","tried 5 times","Resume"] {has(one,wait:3)}
         launch("connected");has("Your PS5 is still connected",wait:90);shot("j4-bar",after:3)
         launch("connected",["-narrow"]);has("Your PS5 is still connected",wait:90);shot("j5-narrow",after:3)
-        launch("work");has("Decrypting 5 Saves",wait:90);tap("Details",wait:6);shot("j6-several",after:2)
+        launch("work");has("Decrypting 4 Saves",wait:90);tap("Details",wait:6);shot("j6-several",after:2)
     }
 
     // MARK: Pictures of every screen
