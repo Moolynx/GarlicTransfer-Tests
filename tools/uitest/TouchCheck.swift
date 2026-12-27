@@ -62,8 +62,8 @@ final class TouchCheck:XCTestCase {
     @discardableResult func bring(_ words:String,files:Bool=false,pulls:Int=9)->CGRect? {
         let size=app.frame.size,line=size.width>700 && app.textFields["Search all files of this game"].exists ? size.width*0.33 : 0
         for n in 0..<pulls {
-            let seen=flat().filter{$0.label.contains(words) && !$0.frame.isEmpty && $0.frame.height<120 && $0.frame.width>4 && (line==0 || ($0.frame.midX>line)==files)}.map(\.frame)
-            if let good=seen.first(where:{$0.midY>size.height*0.2 && $0.midY<size.height*0.93}) {return good}
+            let seen=flat().filter{$0.label.contains(words) && !$0.frame.isEmpty && $0.frame.height<120 && $0.frame.width>4 && ($0.elementType != .button || $0.frame.width>60) && (line==0 || ($0.frame.midX>line)==files)}.map(\.frame)
+            if let good=seen.first(where:{$0.midY>size.height*0.18 && $0.midY<size.height*0.93}) {return good}
             if n==pulls-1 {break}
             let up=seen.first.map{$0.midY>size.height*0.5} ?? true,x=line==0 ? 0.5 : files ? 0.62 : 0.16
             let from=app.coordinate(withNormalizedOffset:CGVector(dx:x,dy:up ? 0.85 : 0.5)),to=app.coordinate(withNormalizedOffset:CGVector(dx:x,dy:up ? 0.5 : 0.85))
@@ -369,7 +369,22 @@ final class TouchCheck:XCTestCase {
     }
     func jobs(_ word:String)->Int {((try? String(contentsOf:Self.folder.appendingPathComponent("server.txt"),encoding:.utf8)) ?? "").components(separatedBy:word).count-1}
     func leave() {XCUIDevice.shared.press(.home);Thread.sleep(forTimeInterval:3);app.activate();Thread.sleep(forTimeInterval:6)}
-    /// Edits get a backup, a backup comes back, and what the PS5 did not change is not decrypted twice.
+    /// Backup / Restore, behind Manage.
+    func openBackups() {_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);has("A backup is always the whole game",wait:8);Thread.sleep(forTimeInterval:1)}
+    /// The folders of the backups, each with the saves in it.
+    func kept()->[String] {Array(Set(files("Backups").compactMap {path in let parts=path.split(separator:"/");return parts.count>2 ? parts[1]+"/"+parts[2] : nil})).sorted()}
+    /// Restore in one of the rows, from the top, and the question.
+    func restore(_ row:Int,_ question:String,_ name:String) {
+        let all=flat().filter{$0.elementType == .button && $0.label=="Restore" && !$0.frame.isEmpty}.map(\.frame).sorted{$0.midY<$1.midY}
+        guard all.indices.contains(row) else{note("NO RESTORE \(row) of \(all.count)");return}
+        press(at:CGPoint(x:all[row].midX,y:all[row].midY));has(question,wait:8);shot(name,after:1);answer("Restore")
+    }
+    func answer(_ word:String) {
+        let one=app.alerts.buttons[word].firstMatch;note(one.waitForExistence(timeout:8) ? "ok asked first" : "NO QUESTION");one.tap()
+        let end=Date().addingTimeInterval(30);while word=="Restore",Date()<end,flat().contains(where:{$0.label.contains("A backup is always")}) {Thread.sleep(forTimeInterval:0.5)}
+        Thread.sleep(forTimeInterval:2)
+    }
+    /// Edits get a backup of the whole game, it comes back, and what the PS5 did not change is not decrypted twice.
     func testBackups() {
         launch("covers",["-chain"])
         tap("Get Saves",wait:90);getAll("m0-decrypting")
@@ -377,42 +392,91 @@ final class TouchCheck:XCTestCase {
         _=starts("PPSA12345",wait:10);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:8);shot("m1-upload");has("Your PS5 is waiting for these saves",wait:15)
         tapWide("Upload to PS5");has("Your PS5 chose this iPad already",wait:10);shot("m2-encrypting",after:0.5);has("Sent to your PS5",wait:240)
         heard("looks around: found the iPad",wait:3);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3)
-        tap("Done",wait:8);note("backups "+files("Backups").joined(separator:", "))
+        tap("Done",wait:8);note("backups "+kept().joined(separator:", "));note(kept().count==1 ? "ok only the edited save" : "WRONG \(kept().count) saves in backups")
         put([0x9F,0x86,0x01,0],[1,2,3,4]);leave()
-        dots("11.4 MB");shot("m3-menu");tap("Backup / Restore",wait:6);shot("m4-backups",after:2);has("As it came from your PS5",wait:5)
-        tap("Restore",wait:6);shot("m5-ask",after:1);let sure=app.alerts.buttons["Restore"].firstMatch;note(sure.waitForExistence(timeout:8) ? "ok asked first" : "NO QUESTION");sure.tap();Thread.sleep(forTimeInterval:6);holds([0x9F,0x86,0x01,0]);shot("m6-restored")
-        note("backups "+files("Backups").joined(separator:", "))
-        dots("11.4 MB");tap("Backup / Restore",wait:6);has("Restore",wait:6);shot("m7-two",after:2)
-        // Back to how it came from the PS5. The edits of now have a backup already.
-        app.buttons.matching(NSPredicate(format:"label == 'Restore'")).allElementsBoundByIndex.max(by:{$0.frame.midY<$1.frame.midY})?.tap();shot("m7b-ask",after:1);has("Remove All Your Edits?",wait:5);app.alerts.buttons["Restore"].firstMatch.tap();Thread.sleep(forTimeInterval:6);holds([0xA2,0x30,0,0]);shot("m7c-untouched")
-        note("backups "+files("Backups").joined(separator:", "))
-        dots("11.4 MB");tap("Backup / Restore",wait:6);has("This is what you have now",wait:6);shot("m7d-plain",after:1)
-        let count=files("Backups").count;app.buttons.matching(NSPredicate(format:"label == 'More'")).allElementsBoundByIndex.last?.tap();Thread.sleep(forTimeInterval:1);tap("Delete",wait:5);has("Delete This Backup?",wait:5);shot("m7e-delete",after:1);app.alerts.buttons["Delete"].firstMatch.tap();Thread.sleep(forTimeInterval:3)
-        note(files("Backups").count==count-1 ? "ok one backup less" : "WRONG \(count) then \(files("Backups").count)");tap("Close",wait:6)
+        openBackups();shot("m3-window");has("As It Came From Your PS5",wait:5);has("Before an upload, 1 edited",wait:3);has("3 folders, 1 edited",wait:3);has("The other folders are as they came from your PS5",wait:3)
+        tap("Back Up",wait:5);has("Backed Up",wait:15);has("Made by you, 1 edited",wait:5);shot("m4-made",after:1);note("backups \(kept().count)")
+        // The one from before the upload. What is there now has a backup already, so it gets no second one.
+        restore(1,"Restore the Whole Game?","m5-ask");holds([0x9F,0x86,0x01,0]);shot("m6-restored");note(kept().count==2 ? "ok no second one of the same" : "WRONG \(kept().count) backups")
+        openBackups();hasNot("Before a restore");tap("Only This One",wait:6);has("Restore Only This Folder?",wait:6);shot("m7-one",after:1);answer("Restore");holds([1,2,3,4])
+        openBackups();restore(2,"Remove Your Edits?","m8-ask");holds([0xA2,0x30,0,0]);note(kept().count==2 ? "ok still two" : "WRONG \(kept().count) backups")
+        openBackups();has("Nothing to Back Up",wait:6);shot("m9-plain")
+        let dots=flat().filter{$0.elementType == .button && $0.label=="More" && !$0.frame.isEmpty}.map(\.frame).max{$0.midY<$1.midY}
+        if let dots {press(at:CGPoint(x:dots.midX,y:dots.midY));shot("n1-menu",after:1);tap("Delete",wait:5);has("Delete This Backup?",wait:5);answer("Delete");note(kept().count==1 ? "ok one backup less" : "WRONG \(kept().count) after deleting")} else {note("NO DOTS")}
+        tap("Close",wait:6)
         // The same saves once more.
-        let before=jobs("decrypt");tap("Games",wait:8);tap("Get Saves",wait:20);getAll("m8-again")
-        note(jobs("decrypt")==before ? "ok nothing was sent again" : "SENT AGAIN \(before) then \(jobs("decrypt"))");shot("m9-done",after:2)
+        let before=jobs("decrypt");tap("Games",wait:8);tap("Get Saves",wait:20);getAll("n2-again")
+        note(jobs("decrypt")==before ? "ok nothing was sent again" : "SENT AGAIN \(before) then \(jobs("decrypt"))")
+        // The older copy stays, because the backup needs it.
+        _=starts("PPSA12345",wait:10);_=starts("Manage",wait:8);shot("n3-manage",after:1);has("Your backups need",wait:4);away()
+        openBackups();shot("n4-two");has("Nothing to Back Up",wait:4);has("Made by you",wait:3);tap("Close",wait:6)
         note("files "+files("Decrypted").joined(separator:", "))
-        tap("Settings",wait:8);_=starts("Storage",wait:8);shot("n0-storage",after:4);has("the last 10 of each save",wait:5)
+        tap("Games",wait:8);tap("Settings",wait:8);_=starts("Storage",wait:8);shot("n5-storage",after:4);has("the last 10 of each game",wait:5)
     }
-    /// Back to how a save came from the PS5. The edits get a backup before that.
+    /// Back to how a game came from the PS5. The edits get a backup before that.
     func testUntouched() {
         launch("covers",["-chain"])
         tap("Get Saves",wait:120);getAll("u0-decrypting")
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4)
-        dots("11.4 MB");tap("Backup / Restore",wait:6);has("No backups yet",wait:6);shot("u1-window",after:1)
-        func lowest() {
-            guard let one=flat().filter({$0.elementType == .button && $0.label=="Restore" && !$0.frame.isEmpty}).max(by:{$0.frame.midY<$1.frame.midY}) else{note("NO RESTORE");return}
-            press(at:CGPoint(x:one.frame.midX,y:one.frame.midY))
+        openBackups();shot("u1-window",after:1);note(kept().isEmpty ? "ok none yet" : "WRONG, there are some")
+        restore(0,"Remove Your Edits?","u2-ask");holds([0xA2,0x30,0,0]);shot("u3-untouched");note("backups "+kept().joined(separator:", "))
+        openBackups();has("Before a restore, 1 edited",wait:8);shot("u4-after",after:1)
+        restore(0,"Restore the Whole Game?","u5-ask");holds([0x9F,0x86,0x01,0]);shot("u6-edits");note(kept().count==1 ? "ok one backup" : "WRONG \(kept().count) backups")
+    }
+    /// Ticking files, and saves next to them.
+    func circle(_ words:String,files:Bool=false) {
+        guard let row=bring(words,files:files) else{return}
+        let y=row.midY,all=flat().filter{$0.elementType == .button && !$0.frame.isEmpty && $0.frame.width<60 && abs($0.frame.midY-y)<16 && ($0.frame.midX>app.frame.width*0.33)==files}.map(\.frame)
+        guard let one=all.min(by:{$0.midX<$1.midX}) else{note("NO CIRCLE at "+words);return}
+        press(at:CGPoint(x:one.midX,y:one.midY));note("circle of "+words);Thread.sleep(forTimeInterval:1)
+    }
+    func testFiles() {
+        launch("game");has("Kuttenberg, main quest",wait:120);Thread.sleep(forTimeInterval:6);dots("Trosky region, day 12")
+        tap("Select",wait:5);has("Tap a circle to select, tap a save to see its files",wait:4);has("Tap the ones you want",wait:3);shot("q0-select")
+        if let one=bring("autosave371.whs",files:true) {press(at:CGPoint(x:one.midX,y:one.midY));Thread.sleep(forTimeInterval:1)};has("1 file",wait:4);has("1 of ",wait:3)
+        if let one=bring("autosave370.whs",files:true) {press(at:CGPoint(x:one.midX,y:one.midY));Thread.sleep(forTimeInterval:1)};has("2 files",wait:4);has("2 of ",wait:3);has("take whole saves only",wait:3);hasNot("Upload to PS5");shot("q1-two")
+        // The name of a save only shows its files.
+        dots("Kuttenberg, main quest");has("2 files",wait:4);hasNot("1 save");shot("q2-other")
+        circle("Kuttenberg, main quest");has("1 save, 2 files",wait:4);has("All ",wait:3);shot("q3-mixed")
+        dots("Trosky region, day 12");if let name=flat().filter({$0.label=="All Files" && !$0.frame.isEmpty}).last {press(at:CGPoint(x:name.frame.midX,y:name.frame.midY));Thread.sleep(forTimeInterval:1)} else {note("NO CIRCLE before Name")}
+        has("2 saves",wait:4);has("files selected",wait:3);has("Upload to PS5",wait:3);shot("q4-all")
+        if let one=bring("autosave371.whs",files:true) {press(at:CGPoint(x:one.midX,y:one.midY));Thread.sleep(forTimeInterval:1)};has("1 save, ",wait:3);tap("Delete",wait:4);shot("q5-delete",after:1);has("Files?",wait:4);tap("Cancel",wait:4)
+        tap("Select None",wait:2);tap("Done",wait:4);Thread.sleep(forTimeInterval:1)
+        // What a search found.
+        tap("Select",wait:5);let field=app.textFields["Search all files of this game"].firstMatch;field.tap();Thread.sleep(forTimeInterval:2);keyboard();app.typeText("autosave35\n");Thread.sleep(forTimeInterval:3)
+        if let name=flat().filter({$0.label=="All Files" && !$0.frame.isEmpty}).last {press(at:CGPoint(x:name.frame.midX,y:name.frame.midY));Thread.sleep(forTimeInterval:1)} else {note("NO CIRCLE before Name")}
+        has("9 files",wait:4);shot("q6-found");tap("Delete",wait:4);has("Delete 9 Files?",wait:4);tap("Delete 9 Files",wait:4);Thread.sleep(forTimeInterval:6);shot("q7-deleted");has("Nothing selected",wait:4)
+        // Half a screen: no second Select.
+        launch("game",["-narrow"]);has("Kuttenberg, main quest",wait:90);Thread.sleep(forTimeInterval:5);tap("Select",wait:5);shot("q8-narrow",after:1)
+        func words(_ text:String) {
+            guard let one=flat().filter({$0.label.contains(text) && !$0.frame.isEmpty && $0.frame.height<120 && ($0.elementType != .button || $0.frame.width>60)}).map(\.frame).last else{note("NOT ON SCREEN "+text);return}
+            press(at:CGPoint(x:one.midX,y:one.midY));note("pressed "+text);Thread.sleep(forTimeInterval:2)
         }
-        lowest();has("Your Edits?",wait:8);shot("u2-ask",after:1);app.alerts.buttons["Restore"].firstMatch.tap();Thread.sleep(forTimeInterval:8);holds([0xA2,0x30,0,0]);shot("u3-untouched")
-        note("backups "+files("Backups").joined(separator:", "))
-        dots("11.4 MB");tap("Backup / Restore",wait:6);has("This is what you have now",wait:8);shot("u4-after",after:1);tap("Close",wait:6)
-        // Swiped to it, and back to the edits.
-        swipe("Day 12",left:true,"u5-swiped",["Delete","Backup / Restore"])
-        dots("11.4 MB");tap("Backup / Restore",wait:6);tap("Restore",wait:6);app.alerts.buttons["Restore"].firstMatch.tap();Thread.sleep(forTimeInterval:8);holds([0x9F,0x86,0x01,0]);shot("u6-edits")
-        note("backups "+files("Backups").joined(separator:", "))
+        words("Trosky region, day 12");shot("q9-narrowfiles");has("Tap the ones you want",wait:4);words("autosave371.whs");has("1 of ",wait:4);shot("r0-narrowone");tap("Saves",wait:4);has("1 of ",wait:4);shot("r1-narrowsaves",after:1)
+    }
+    /// Only ticked saves go with their edits.
+    func testFollow() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:120);getAll("v0-decrypting")
+        put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
+        _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4);tap("Select",wait:5)
+        let rows=flat().filter{$0.elementType == .button && !$0.frame.isEmpty && $0.frame.width<60 && $0.frame.midX<self.app.frame.width*0.12 && ($0.label.contains("Day 12"))}.map(\.frame).sorted{$0.midY<$1.midY}
+        note("\(rows.count) circles")
+        for (n,row) in rows.enumerated() {
+            press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1)
+            note("circle \(n): "+flat().filter{$0.label.contains("with your edits") || $0.label.contains("as they came from")}.map(\.label).joined(separator:" | "));shot("v1-circle\(n)",after:0.3)
+            press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1)
+        }
+        // The one without edits.
+        for row in rows {
+            press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1)
+            if flat().contains(where:{$0.label.contains("as they came from your PS5")}) {note("ticked an unedited one");break}
+            press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1)
+        }
+        tapWide("Upload to PS5");Thread.sleep(forTimeInterval:3);shot("v2-window");has("Goes as your PS5 made it",wait:6);tapWide("Upload to PS5")
+        has("Sent to your PS5",wait:240);shot("v3-sent",after:1);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, untouched",wait:3)
+        tap("Done",wait:8);holds([0x9F,0x86,0x01,0]);note("backups "+kept().joined(separator:", "));note(kept().count==1 ? "ok the edits have a backup" : "WRONG \(kept().count) backups")
     }
     /// The page that looks at everything a transfer needs.
     func testSetup() {
@@ -545,17 +609,17 @@ final class TouchCheck:XCTestCase {
     /// The saves on the left, their files on the right, and what each side offers.
     func testPanels() {
         launch("game");has("Kuttenberg, main quest",wait:120);Thread.sleep(forTimeInterval:6);shot("a1-game")
-        for there in ["Last Saved","Size","Backup / Restore","Export","files. Tap one to edit it"] {has(there,wait:3)}
-        dots("Playline 3");shot("a2-locked",after:1);has("This save is encrypted",wait:4);hasNot("Backup / Restore")
+        for there in ["Last Saved","Size","Export","files. Tap one to edit it"] {has(there,wait:3)};hasNot("Backup / Restore")
+        dots("Playline 3");shot("a2-locked",after:1);has("This save is encrypted",wait:4)
         dots("Playline 4");shot("a3-missing",after:12);has("The files of this save are missing",wait:10)
         dots("Trosky region, day 12");shot("a4-files",after:1);has("autosave372.whs",wait:5);hasNot("Show All")
-        more();shot("a5-savemenu",after:0.5);for one in ["Show in Files","Re-sign","Details","Delete"] {has(one,wait:2)};hasNot("Rename");away()
+        more();shot("a5-savemenu",after:0.5);for one in ["Show in Files","Re-sign","Details","Delete"] {has(one,wait:2)};hasNot("Rename");hasNot("Backup / Restore");away()
         tap("Export",wait:4);shot("a6-export",after:1);for one in ["PS5 Original","Decrypted Files","Encrypted Save"] {has(one,wait:2)};away()
         if let one=bring("autosave371.whs",files:true) {press(at:CGPoint(x:one.midX,y:one.midY),1.2);shot("a7-filemenu",after:1);for name in ["Show in Files","Replace"] {has(name,wait:2)};hasNot("Undo Changes");away()}
-        if let one=bring("Trosky region, day 12") {press(at:CGPoint(x:one.midX,y:one.midY),1.2);shot("a8-hold",after:1);for name in ["Backup / Restore","Re-sign"] {has(name,wait:2)};away()}
+        if let one=bring("Trosky region, day 12") {press(at:CGPoint(x:one.midX,y:one.midY),1.2);shot("a8-hold",after:1);for name in ["Show in Files","Re-sign"] {has(name,wait:2)};hasNot("Backup / Restore");away()}
         swipe("autosave371.whs",left:true,"a9-fileleft",["Delete","Replace"],not:["Undo Changes"],files:true)
         swipe("autosave370.whs",left:false,"b0-fileright",["Show in Files","Export"],files:true)
-        swipe("Trosky region, day 12",left:true,"b1-saveleft",["Delete","Backup / Restore"])
+        swipe("Trosky region, day 12",left:true,"b1-saveleft",["Delete"],not:["Backup / Restore"])
         swipe("Kuttenberg, main quest",left:false,"b2-saveright",["Show in Files","Export"])
     }
     /// The name of a save is changed in its details.
@@ -598,7 +662,7 @@ final class TouchCheck:XCTestCase {
         tap("Select",wait:5);shot("d7-picking",after:1)
         if let day=bring("Today at") {press(at:CGPoint(x:day.midX,y:day.midY));shot("d8-day",after:1);has(" saves",wait:2)}
         tap("Select All",wait:4);shot("d9-everything",after:1);has("Decrypt ",wait:3);tap("Done",wait:4)
-        _=starts("Manage",wait:6);shot("e0-manage",after:1);has("Delete Earlier Copies",wait:3);away()
+        _=starts("Manage",wait:6);shot("e0-manage",after:1);for name in ["Delete Earlier Copies","Backup / Restore"] {has(name,wait:3)};away()
         tap("Get Saves",wait:4);shot("e1-get",after:1);hasNot("Add an Encrypted Save");away()
         launch("pick");has("Pick Your Games",wait:90);Thread.sleep(forTimeInterval:3);shot("e2-pick");tap("Select All",wait:4);shot("e3-all",after:1);has("games, ",wait:3);tap("Select None",wait:4);has("Tick the games",wait:3)
         tap("Covers",wait:4);shot("e4-covers",after:2);has("All Games",wait:3)
@@ -615,7 +679,7 @@ final class TouchCheck:XCTestCase {
     func testImport() {
         launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);shot("i6-ask",after:1);tap("Keep Encrypted",wait:5);shot("i7-keep",after:3);has("Keep It Encrypted",wait:5)
         launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);tap("Cancel",wait:5);Thread.sleep(forTimeInterval:2);hasNot("This Save Is Encrypted");shot("i8-cancelled")
-        launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);tap("Decrypt",wait:5);allow();has("Decrypt finished",wait:90);shot("i9-decrypted",after:2);note("files "+files("Decrypted").joined(separator:", "))
+        launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);tap("Decrypt",wait:5);allow();has("Decrypt finished",wait:90);hasNot("Resume");shot("i9-decrypted",after:2);note("files "+files("Decrypted").joined(separator:", "))
     }
     /// The encrypted file of an edited save is made first and then exported.
     func testExportEncrypted() {

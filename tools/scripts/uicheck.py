@@ -110,11 +110,11 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         case "trouble": model.uiCheckTrouble(); open(.work)
         case "accounts": model.uiCheckGames()
         case "restore", "restoreplain":
-            let all = model.gameEntries().first { $0.id == kcd }?.tops ?? []
-            if let entry = screen == "restore" ? all.first(where: { $0.edited != nil }) : all.first(where: { $0.editable != nil && $0.edited == nil }) {
-                if screen == "restore", let copy = entry.editable { model.backUpNow(copy.id); while model.busy { await pause() } }
-                open(.backups(entry))
+            if screen == "restore", let version = model.gameEntries().first(where: { $0.id == kcd })?.versions.first(where: { $0.entries.contains { $0.edited != nil } }) {
+                model.backUpNow(version) { _ in }
+                while model.busy { await pause() }
             }
+            open(.backups(kcd))
         case "region": open(.region)
         case "delete": if let entry = edited() { question = model.question(deleting: entry) }
         case "facts": if let entry = edited() { open(.facts(entry)) }
