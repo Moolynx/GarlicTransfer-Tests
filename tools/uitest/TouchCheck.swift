@@ -39,14 +39,13 @@ final class TouchCheck:XCTestCase {
         }
         note("MISSING "+label);return false
     }
+    /// Reads the whole screen at once. A slow Mac cannot end the test with that.
     func has(_ text:String,wait:Double=15) {
-        let found=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@",text)).firstMatch.waitForExistence(timeout:wait)
+        let end=Date().addingTimeInterval(wait);var found=false
+        repeat {found=flat().contains{$0.label.contains(text)};if !found {Thread.sleep(forTimeInterval:0.5)}} while !found && Date()<end
         note((found ? "ok " : "NOT SEEN ")+text)
     }
-    func hasNot(_ text:String) {
-        let there=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@",text)).firstMatch.exists
-        note((there ? "STILL THERE " : "ok gone ")+text)
-    }
+    func hasNot(_ text:String) {note((flat().contains{$0.label.contains(text)} ? "STILL THERE " : "ok gone ")+text)}
     func away() {app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.97)).tap();Thread.sleep(forTimeInterval:1)}
     /// Everything on screen at one moment, so nothing can be gone while it is read.
     func flat()->[XCUIElementSnapshot] {
@@ -527,7 +526,7 @@ final class TouchCheck:XCTestCase {
         heard("got sdimg_other 2500000 bytes, untouched",wait:3);heard("got sdimg_sce_bu_other 2500000 bytes, untouched",wait:3)
         tap("Done",wait:8);shot("x8-after",after:3)
         // Leaving one out leads to the window of the other one.
-        tap("Select",wait:8);tap("Select All",wait:8);tapWide("Upload");Thread.sleep(forTimeInterval:3);tap("Leave Out",wait:6);shot("x9-one",after:2);has("These go together",wait:5);tap("Close",wait:6)
+        tap("Select",wait:8);tap("Select All",wait:8);tapWide("Upload to PS5");Thread.sleep(forTimeInterval:3);tap("Leave Out",wait:6);shot("x9-one",after:2);has("These go together",wait:5);tap("Close",wait:6)
     }
     // MARK: New in 0.9.4
 

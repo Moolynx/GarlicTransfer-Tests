@@ -61,7 +61,15 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         guard UICheckSeed.active else { return }
         let kcd = "PPSA21705", screen = UICheckSeed.screen
         if screen == "start" { try? await Task.sleep(nanoseconds: 1_500_000_000); if ProcessInfo.processInfo.arguments.contains("-uiGet") { open(.get) }; return }
-        if Chain.on { model.selectedConsole = Chain.console; return }
+        if Chain.on {
+            model.selectedConsole = Chain.console
+            if screen == "import" {
+                var bytes = Data(count: 1_048_576); bytes[0] = 2; bytes.replaceSubrange(0x800..<0x808, with: Data("pfsSKKey".utf8))
+                let file = FileManager.default.temporaryDirectory.appendingPathComponent("sdimg_playline7"); try? bytes.write(to: file)
+                try? await Task.sleep(nanoseconds: 3_000_000_000); model.importPicked([file])
+            }
+            return
+        }
         model.selectedConsole = UICheckSeed.console
         let onGame = ["game", "connected", "connectedwork", "trouble", "restore", "restoreplain", "gameold", "problem", "send", "sendnow", "sendold", "getting", "work", "worked", "failed", "paused", "steps", "sending", "sent", "stepsmany", "sendingmany", "region", "delete", "facts", "editor", "encrypt", "finished"]
         let settings: [String: SettingsPage] = ["settings": .appearance, "garlic": .garlicSaves, "accounts": .accounts, "console": .console, "storage": .storage, "oldcopies": .storage, "about": .about, "background": .background]
@@ -101,10 +109,6 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
             if screen == "connectedwork" { model.uiCheckWork(coming: true); await pause(); open(.work) }
         case "trouble": model.uiCheckTrouble(); open(.work)
         case "accounts": model.uiCheckGames()
-        case "import":
-            var bytes = Data(count: 1_048_576); bytes[0] = 2; bytes.replaceSubrange(0x800..<0x808, with: Data("pfsSKKey".utf8))
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("sdimg_playline7"); try? bytes.write(to: file)
-            await pause(); model.importPicked([file])
         case "restore", "restoreplain":
             let all = model.gameEntries().first { $0.id == kcd }?.tops ?? []
             if let entry = screen == "restore" ? all.first(where: { $0.edited != nil }) : all.first(where: { $0.editable != nil && $0.edited == nil }) {
