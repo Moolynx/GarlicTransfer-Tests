@@ -49,6 +49,12 @@ import GarlicCore
         default:return []
         }
     }
+    static let sizes:[Int:Int64]=[1:1_503_238_553,2:440_401_920,3:536_870_912,4:618_659_840,5:209_715_200,6:3_145_728,7:92_274_688]
+    /// A download that takes long enough to be stopped.
+    static func slowly(_ tell:@MainActor (Int64)->Void)async throws {
+        guard ProcessInfo.processInfo.arguments.contains("-slowShare") else{return}
+        for step in 1...100 {await tell(Int64(step)*15_032_385);try await Task.sleep(nanoseconds:400_000_000)}
+    }
     static func sharedZIP(_ file:URL,_ sharedGame:String)throws {
         let fm=FileManager.default
         var files:[(name:String,url:URL)]=[]
@@ -199,7 +205,8 @@ import GarlicCore
             }
         }
         model.refreshLibrary();model.measureStorage()
-        try? await Task.sleep(nanoseconds:1_500_000_000)
+        // A busy Mac needs longer.
+        for _ in 0..<60 {try? await Task.sleep(nanoseconds:500_000_000);if model.library.edited.count>=min(2,targets.count) {break}}
     }
 }
 final class UICheckDelegate:NSObject,UIApplicationDelegate {

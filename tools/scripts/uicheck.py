@@ -44,7 +44,8 @@ wr(p, s)
 p = '/App/CommunityPage.swift'; s = rd(p)
 s = sub(s, 'try await model.garlic.communitySaves(title:next,firstPageOnly:true).count', 'try await (UICheckSeed.pretends ? UICheckSeed.shared(next) : model.garlic.communitySaves(title:next,firstPageOnly:true)).count')
 s = sub(s, 'try await model.garlic.communitySaves(title:value)', 'try await UICheckSeed.pretends ? UICheckSeed.shared(value) : model.garlic.communitySaves(title:value)')
-s = sub(s, '                try await model.garlic.downloadCommunitySave(save,to:zip)', '                if UICheckSeed.pretends {try UICheckSeed.sharedZIP(zip,save.titleID)} else {try await model.garlic.downloadCommunitySave(save,to:zip)')
+s = sub(s, '                try await model.garlic.downloadCommunitySave(save,to:zip)', '                if UICheckSeed.pretends {try await UICheckSeed.slowly {self?.arrived=$0};try UICheckSeed.sharedZIP(zip,save.titleID)} else {try await model.garlic.downloadCommunitySave(save,to:zip)')
+s = sub(s, 'try? await model.garlic.communitySaveSize(save)', 'try? await (UICheckSeed.pretends ? UICheckSeed.sizes[save.id] : model.garlic.communitySaveSize(save))')
 i = s.index('try await model.garlic.downloadCommunitySave(save,to:zip)'); j = i; depth = 0; k = s.index('{', i); depth = 0
 while True:
     if s[k] == '{': depth += 1
@@ -74,12 +75,20 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         model.selectedConsole = UICheckSeed.console
         let onGame = ["game", "connected", "connectedwork", "trouble", "restore", "restoreplain", "gameold", "problem", "send", "sendnow", "sendold", "getting", "work", "worked", "failed", "paused", "steps", "sending", "sent", "stepsmany", "sendingmany", "region", "delete", "facts", "editor", "encrypt", "finished"]
         let settings: [String: SettingsPage] = ["settings": .appearance, "garlic": .garlicSaves, "accounts": .accounts, "console": .console, "storage": .storage, "oldcopies": .storage, "about": .about, "background": .background]
-        let deep: [String: SettingsPage] = ["themes": .themes, "custom": .customTheme, "textsize": .textSize, "icons": .appIcon, "log": .log, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
+        let deep: [String: SettingsPage] = ["themes": .themes, "custom": .customTheme, "textsize": .textSize, "icons": .appIcon, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
         if onGame.contains(screen) { page = .game(kcd) }
         if screen == "community" { page = .community }
         model.knownGames[UICheckSeed.console.host] = [kcd, "PPSA21564", "PPSA14251"]
         if model.consoleUsers.isEmpty { model.consoleUsers = [PS5User(id: "0x1a2b3c4d", name: "Player One", uuid: nil, account: "81985529216486895")!] }\n        if ProcessInfo.processInfo.arguments.contains("-twoUsers") { model.consoleUsers.append(PS5User(id: "0x2b3c4d5e", name: "Guest", uuid: nil, account: "1311768467463790320")!) }
-        if screen == "activity" { page = .activity }
+        if screen == "activity" { open(.activity) }
+        if screen == "logpage" { page = .log }
+        if screen == "exporting" || screen == "importing" {
+            let out = screen == "exporting"
+            model.localJob.begin(LocalJob(kind: out ? .exporting : .importing, name: out ? "Kingdom Come: Deliverance II" : "KCD2 saves.zip", about: out ? "4 saves, 2 GB" : "1.4 GB", game: out ? kcd : nil,
+                rows: out ? [.init(id: 0, title: "Kuttenberg, main quest", bytes: 522_190_848), .init(id: 1, title: "Before Trosky", bytes: 531_628_032), .init(id: 2, title: "Playline 2", bytes: 525_336_576), .init(id: 3, title: "Playline 3", bytes: 536_870_912)]
+                    : [.init(id: 0, title: "Copying from Files", bytes: 1_503_238_553), .init(id: 1, title: "Unpacking"), .init(id: 2, title: "Checking the saves")]))
+            let meter = model.localJob.meter(); _ = meter(out ? 1_260_000_000 : 850_000_000)
+        }
         if let next = settings[screen] { openSettings(next) }
         if let next = deep[screen] { openSettings(next.home); settingsPath = next.path }
         if ProcessInfo.processInfo.arguments.contains("-otherFolder") { GameRegions.shared.learn([kcd: "PPSA20539"]) }
@@ -127,7 +136,7 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         case "communitysave":
             page = .community
             community.open(kcd, model: model); await pause()
-            if let first = community.saves.first { community.choose(first, model: model) }
+            if let first = community.saves.first { community.chosen = first }
         default: break
         }
     }
@@ -157,6 +166,8 @@ p = '/App/UploadWindow.swift'; s = rd(p)
 wr(p, sub(s, '    @State private var preparing = false\n', '    @State private var preparing = UICheckSeed.screen == "getting"\n'))
 p = '/App/PS5Windows.swift'; s = rd(p)
 wr(p, sub(s, '.modifier(WindowSize(wide: model.getPhase == .choosing))', '.modifier(WindowSize(wide: model.getPhase == .choosing))\n        .task { if UICheckSeed.active, !Chain.on { asList = UICheckSeed.screen != "pickcovers"; try? await Task.sleep(nanoseconds: 1_000_000_000); if picked.isEmpty, UICheckSeed.screen != "pick" { picked = [1, 2] } } }'))
+p = '/App/RegionWindow.swift'; s = rd(p)
+wr(p, sub(s, '.task {await check.run();pickVersion()}', '.task {if !UICheckSeed.active {await check.run()};pickVersion()}'))
 p = '/App/SaveEditor.swift'; s = rd(p)
 wr(p, sub(s, '        .task {await load(editor.copy,editor.path,editor.title)}\n', '''        .task {
             await load(editor.copy,editor.path,editor.title)

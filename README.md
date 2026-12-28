@@ -14,6 +14,8 @@ The branches called `compile` and `temp-…` come from single runs and can be de
 | `scripts/pushcheck.sh PART…` | Starts tap tests on a simulated iPad. `TESTS1="testSelect testList"` says what part `touch1` runs, and so on up to `touch5`. |
 | `scripts/waitshots.sh "2026-12-26 08:00" PART…` | Waits for results newer than that time (UTC) and unpacks pictures and notes to `/tmp/x<part>`. |
 | `scripts/see.sh` | Shows how far the last run is. |
+| `scripts/fresh.sh MINUTES PART…` | Waits for results newer than the last push, unpacks them to `/tmp/z<part>` and shows what a test missed. |
+| `scripts/rules_check.py` | Run in the folder of the app: finds corners, buttons, colours, questions and words that break the design rules. |
 | `scripts/sheet.py OUT.jpg 3 IN.jpg…` | Puts pictures side by side, three in a row here. |
 | `swift/core/t.sh [filter]` | Tests the core on Linux. |
 | `swift/apptest/t.sh` | A whole transfer there and back, with a pretend PS5. |

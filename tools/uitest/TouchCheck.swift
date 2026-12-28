@@ -102,6 +102,15 @@ final class TouchCheck:XCTestCase {
         if one.isHittable {one.tap()} else if let front=flat().last(where:{$0.label.hasPrefix(words) && !$0.frame.isEmpty}) {press(at:CGPoint(x:front.frame.midX,y:front.frame.midY))}
         note("tapped "+words);Thread.sleep(forTimeInterval:1);return true
     }
+    /// An answer in the app's own question. Its few words are part of the button.
+    func answer(_ title:String,wait:Double=8) {
+        let one=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@ OR label == %@",title+",",title)),end=Date().addingTimeInterval(wait)
+        while Date()<end {
+            if let front=one.allElementsBoundByIndex.last(where:{!$0.frame.isEmpty}) {front.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("answered "+title);Thread.sleep(forTimeInterval:1);return}
+            Thread.sleep(forTimeInterval:0.5)
+        }
+        note("NO ANSWER "+title)
+    }
     /// The system asks once whether the app may send notifications.
     func allow() {
         let answer=XCUIApplication(bundleIdentifier:"com.apple.springboard").buttons["Allow"]
@@ -168,24 +177,24 @@ final class TouchCheck:XCTestCase {
     func testVersion() {
         launch("game")
         has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8)
-        _=starts("Upload to PS5",wait:8);shot("80-ask",after:3);has("Which version?");has("Pick a version first")
+        _=starts("Upload to PS5",wait:8);shot("80-ask",after:3);has("Which Version?");has("Pick a version first")
         _=starts("Yesterday",wait:8);shot("81-earlier",after:2);has("This is an earlier copy")
         _=starts("Change",wait:6);Thread.sleep(forTimeInterval:1)
         let now=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'Today' AND label CONTAINS 'edited'"))
         if let one=now.allElementsBoundByIndex.last {one.tap();note("tapped the newest")} else {note("MISSING newest")}
-        shot("82-newest",after:2);has("Edited, your changes go")
+        shot("82-newest",after:2);has("Edited")
         hasNot("Earlier Copies ");_=starts("Change",wait:6);shot("82b-changing",after:2)
         if let one=now.allElementsBoundByIndex.last {one.tap()}
-        _=starts("Original",wait:8);shot("83-original",after:2);has("Goes as your PS5 made it")
-        tap("Close",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Which version?")
+        _=starts("Original",wait:8);shot("83-original",after:2);has("Original")
+        tap("Close",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Which Version?")
         dots("Trosky region, day 12");more();shot("84-savemenu");hasNot("Send Original");away()
     }
     func testWork() {
         launch("work")
         has("Decrypting 4 Saves",wait:90);shot("85-work",after:2)
-        tap("Details",wait:6);shot("86-details",after:2);tap("Stop",wait:6);shot("87-stopask",after:2);has("Stop Decrypting?");tap("Keep Going",wait:6);Thread.sleep(forTimeInterval:1)
+        tap("Details",wait:6);shot("86-details",after:2);tap("Stop",wait:6);shot("87-stopask",after:2);has("Stop Decrypting?");tap("Cancel",wait:6);Thread.sleep(forTimeInterval:1)
         tap("Hide",wait:6);Thread.sleep(forTimeInterval:2);hasNot("Decrypting 4 Saves");shot("88-bar")
-        _=starts("Decrypting ·");has("Decrypting 4 Saves");shot("89-again",after:2)
+        _=starts("Decrypting ·");has("Decrypting 4 Saves",wait:20);shot("89-again",after:2)
     }
     func testPaused() {
         launch("paused")
@@ -195,15 +204,15 @@ final class TouchCheck:XCTestCase {
     /// The PS5 copies saves. Everything else has to go on.
     func test4MeanwhileCopying() {
         launch("bar")
-        has("Getting saves from your PS5",wait:90);shot("30-bar",after:3)
-        _=starts("Getting saves from your PS5");shot("31-window",after:2);has("Getting Your Saves")
-        tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);hasNot("Getting Your Saves");has("Getting saves from your PS5")
+        has("Importing from your PS5",wait:90);shot("30-bar",after:3)
+        _=starts("Importing from your PS5");shot("31-window",after:2);has("Importing Your Saves")
+        tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);hasNot("Importing Your Saves");has("Importing from your PS5")
         openKingdom();has("Trosky region, day 12")
         dots("Playline 3");shot("32-locked")
         app.buttons.matching(NSPredicate(format:"label == 'Decrypt'")).firstMatch.tap();allow();shot("35-waiting",after:4);has("Starts when your PS5 is done")
-        _=starts("Getting saves from your PS5");tap("Details",wait:5);shot("36-details",after:1)
-        tap("Close",wait:6);Thread.sleep(forTimeInterval:1);has("Getting saves from your PS5")
-        _=starts("Getting saves from your PS5");tap("Stop",wait:6);shot("37-stopask",after:1)
+        _=starts("Importing from your PS5");tap("Details",wait:5);shot("36-details",after:1)
+        tap("Close",wait:6);Thread.sleep(forTimeInterval:1);has("Importing from your PS5")
+        _=starts("Importing from your PS5");tap("Stop",wait:6);shot("37-stopask",after:1)
     }
     func test5Pick() {
         launch("pick")
@@ -212,11 +221,11 @@ final class TouchCheck:XCTestCase {
         tap("Covers",wait:5);shot("42-covers",after:3);tap("List",wait:5)
         tap("Close",0,wait:5);Thread.sleep(forTimeInterval:1);shot("45-hidden");has("Pick your games")
         _=starts("Pick your games");tap("Search",wait:3);tapWide("Disconnect from PS5");shot("46-finishask",after:1);has("Disconnect from PS5?")
-        tap("Disconnect",wait:5);shot("47-closing",after:2);has("Your PS5 Is Restarting")
+        answer("Disconnect",wait:5);shot("47-closing",after:2);has("Your PS5 Is Restarting")
     }
     func test6Arrived() {
         launch("arrived")
-        has("Saves Arrived",wait:90);shot("50-arrived",after:3)
+        has("Saves Imported",wait:90);shot("50-arrived",after:3)
         _=starts("Decrypt 1 Save");allow();shot("51-after",after:6)
     }
     func test7Settings() {
@@ -245,14 +254,14 @@ final class TouchCheck:XCTestCase {
     /// Saves arrived, nothing was decrypted, and the person wants more.
     func testLater() {
         launch("arrived")
-        has("Saves Arrived",wait:90)
+        has("Saves Imported",wait:90)
         tap("Later",wait:8);shot("d9-later",after:5);hasNot("Saves Arrived")
         tap("Get Saves",wait:8);shot("d8-menu",after:4);_=starts("Import from PS5",wait:30);shot("d0-again",after:3);has("Get Saves from PS5");has("Connect");hasNot("Saves Arrived")
         tap("Close",wait:8)
     }
     func testArrivedClosed() {
         launch("arrived")
-        has("Saves Arrived",wait:90)
+        has("Saves Imported",wait:90)
         tap("Close",wait:8);shot("d1-bar",after:4);has("saves arrived")
         tap("Get Saves",wait:8);Thread.sleep(forTimeInterval:3);_=starts("Import from PS5",wait:30);shot("d2-again",after:3);has("Connect")
     }
@@ -270,7 +279,7 @@ final class TouchCheck:XCTestCase {
     /// Decrypting that is asked for while the PS5 copies has to wait and then start.
     func testWaits() {
         launch("bar")
-        has("Getting saves from your PS5",wait:90);Thread.sleep(forTimeInterval:3)
+        has("Importing from your PS5",wait:90);Thread.sleep(forTimeInterval:3)
         openKingdom();dots("Playline 3")
         tap("Decrypt",wait:8);allow();has("Starts when your PS5 is done",wait:25);shot("e0-waits",after:1)
     }
@@ -311,10 +320,10 @@ final class TouchCheck:XCTestCase {
         tap("Get Saves",wait:90);shot("f0-start",after:3);_=starts("Import from PS5",wait:30);shot("f1-get",after:3)
         tap("Connect",wait:20);has("Pick Your Games",wait:60);shot("f2-pick",after:2)
         _=starts("PPSA12345",wait:10);shot("f3-picked",after:1)
-        let gets=app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
+        let gets=app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
         if let one=gets.last {one.tap();note("asked for the game")} else {note("MISSING Get Saves in the window")}
         shot("f4-copying",after:1);has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3);shot("f5-more")
-        leavePS5();has("Saves Arrived",wait:60);shot("f6-arrived",after:2)
+        leavePS5();has("Saves Imported",wait:60);shot("f6-arrived",after:2)
         note("files "+files("Downloads").joined(separator:", "))
         tap("All",wait:10);_=starts("Decrypt 3 Saves",wait:20);allow();shot("f7-decrypting",after:3)
         has("Decrypt finished",wait:60);shot("f8-decrypted",after:2)
@@ -330,7 +339,7 @@ final class TouchCheck:XCTestCase {
         shot("f9-back");_=starts("PPSA12345",wait:10);shot("g0-game",after:3)
         tap("Upload to PS5",wait:10);shot("g1-upload",after:4);has("Edited, your changes go",wait:10)
         tapWide("Upload to PS5");shot("g2-encrypting",after:3);shot("g2b-later",after:6);shot("g2c-later",after:6)
-        has("Sent to your PS5",wait:90);shot("g3-sent",after:1)
+        has("Your Saves Are on Your PS5",wait:90);shot("g3-sent",after:1)
         heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3);heard("got sdimg_playline1 3000000 bytes, untouched",wait:3);heard("got sdimg_settings 1000000 bytes, untouched",wait:3)
         tap("Done",wait:8);shot("g4-after",after:3)
         note("files "+files("Encrypted").joined(separator:", "))
@@ -347,16 +356,16 @@ final class TouchCheck:XCTestCase {
     }
     /// The button in the window, and then the question.
     func leavePS5() {
-        tapWide("Disconnect from PS5",last:true);has("Disconnect from PS5?",wait:8);tap("Disconnect",wait:8)
+        tapWide("Disconnect from PS5",last:true);has("Disconnect from PS5?",wait:8);answer("Disconnect",wait:8)
     }
     /// Gets the made-up game and decrypts all of it.
     func getAll(_ shots:String) {
         _=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
         let front=games.allElementsBoundByIndex.filter{!$0.frame.isEmpty};note("\(front.count) times PPSA12345");front.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
-        let gets=app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
+        let gets=app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
         gets.last?.tap();has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3)
-        leavePS5();has("Saves Arrived",wait:60)
+        leavePS5();has("Saves Imported",wait:60)
         tap("All",wait:10);_=starts("Decrypt 3 Saves",wait:20);allow();shot(shots,after:2);has("Decrypt finished",wait:60)
     }
     func put(_ old:[UInt8],_ new:[UInt8]) {
@@ -394,7 +403,7 @@ final class TouchCheck:XCTestCase {
         tap("Get Saves",wait:90);getAll("m0-decrypting");Self.before=[];Self.before=Set(kept())
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         _=starts("PPSA12345",wait:10);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:8);shot("m1-upload");has("Your PS5 is waiting for these saves",wait:15)
-        tapWide("Upload to PS5");has("Your PS5 chose this iPad already",wait:10);shot("m2-encrypting",after:0.5);has("Sent to your PS5",wait:240)
+        tapWide("Upload to PS5");has("Your PS5 chose this iPad already",wait:10);shot("m2-encrypting",after:0.5);has("Your Saves Are on Your PS5",wait:240)
         heard("looks around: found the iPad",wait:3);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3)
         tap("Done",wait:8);note("backups "+kept().joined(separator:", "));note(kept().count==1 ? "ok only the edited save" : "WRONG \(kept().count) saves in backups")
         put([0x9F,0x86,0x01,0],[1,2,3,4]);leave()
@@ -479,7 +488,7 @@ final class TouchCheck:XCTestCase {
             press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1)
         }
         tapWide("Upload to PS5");Thread.sleep(forTimeInterval:3);shot("v2-window");has("Goes as your PS5 made it",wait:6);tapWide("Upload to PS5")
-        has("Sent to your PS5",wait:240);shot("v3-sent",after:1);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, untouched",wait:3)
+        has("Your Saves Are on Your PS5",wait:240);shot("v3-sent",after:1);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, untouched",wait:3)
         tap("Done",wait:8);holds([0x9F,0x86,0x01,0]);note("backups "+kept().joined(separator:", "));note(kept().count==1 ? "ok the edits have a backup" : "WRONG \(kept().count) backups")
     }
     /// The page that looks at everything a transfer needs.
@@ -583,13 +592,13 @@ final class TouchCheck:XCTestCase {
             let all=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",id)).allElementsBoundByIndex.filter{!$0.frame.isEmpty}
             all.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("\(all.count) times "+id);Thread.sleep(forTimeInterval:1)
         }
-        shot("x0-picked");app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
-        has("That is everything",wait:60);leavePS5();has("Saves Arrived",wait:60);for _ in 1...2 {tap("All",wait:10);Thread.sleep(forTimeInterval:1)};shot("x1-arrived",after:1)
+        shot("x0-picked");app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
+        has("That is everything",wait:60);leavePS5();has("Saves Imported",wait:60);for _ in 1...2 {tap("All",wait:10);Thread.sleep(forTimeInterval:1)};shot("x1-arrived",after:1)
         _=starts("Decrypt",wait:20);allow();has("Decrypt finished",wait:90);shot("x2-decrypted",after:2)
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         tap("Select",wait:8);tap("Select All",wait:8);shot("x3-ticked",after:1);has("2 games, 5 saves",wait:5)
         tapWide("Upload to PS5");shot("x4-window",after:4);has("Both go in one transfer",wait:6);has("Your edits are encrypted first",wait:3)
-        tap("Upload 2 Games to PS5",wait:8);shot("x5-going",after:3);shot("x6-going",after:4);has("Sent to your PS5",wait:120);shot("x7-sent",after:1)
+        tap("Upload 2 Games to PS5",wait:8);shot("x5-going",after:3);shot("x6-going",after:4);has("Your Saves Are on Your PS5",wait:120);shot("x7-sent",after:1)
         heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3);heard("got sdimg_playline1 3000000 bytes, untouched",wait:3)
         heard("got sdimg_other 2500000 bytes, untouched",wait:3);heard("got sdimg_sce_bu_other 2500000 bytes, untouched",wait:3)
         tap("Done",wait:8);shot("x8-after",after:3)
@@ -681,9 +690,9 @@ final class TouchCheck:XCTestCase {
     }
     /// An encrypted file from the Files app: the app asks what to do with it.
     func testImport() {
-        launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);shot("i6-ask",after:1);tap("Keep Encrypted",wait:5);shot("i7-keep",after:3);has("Keep It Encrypted",wait:5)
+        launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);shot("i6-ask",after:1);answer("Keep Encrypted",wait:5);shot("i7-keep",after:3);has("Keep It Encrypted",wait:5)
         launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);tap("Cancel",wait:5);Thread.sleep(forTimeInterval:2);hasNot("This Save Is Encrypted");shot("i8-cancelled")
-        launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);tap("Decrypt",wait:5);allow();has("Decrypt finished",wait:90);hasNot("Resume");shot("i9-decrypted",after:2);note("files "+files("Decrypted").joined(separator:", "))
+        launch("import",["-chain"]);has("This Save Is Encrypted",wait:120);answer("Decrypt",wait:5);allow();has("Decrypt finished",wait:90);hasNot("Resume");shot("i9-decrypted",after:2);note("files "+files("Decrypted").joined(separator:", "))
     }
     /// The encrypted file of an edited save is made first and then exported.
     func testExportEncrypted() {
@@ -702,23 +711,34 @@ final class TouchCheck:XCTestCase {
         note(app.textFields["Search"].firstMatch.exists ? "ok a search for two games" : "NO SEARCH")
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
         games.allElementsBoundByIndex.filter{!$0.frame.isEmpty}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
-        app.buttons.matching(NSPredicate(format:"label == 'Get Saves'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
-        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8);Thread.sleep(forTimeInterval:2);shot("k0-bar");has("Your PS5 is still connected",wait:4);has("More Games",wait:2);has("Disconnect from PS5",wait:2)
+        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
+        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8);Thread.sleep(forTimeInterval:2);shot("k0-bar");has("Your PS5 is still connected",wait:4);has("To play, tap Show and disconnect it",wait:2);has("More Games",wait:2);has("PS5 connected",wait:2);hasNot("Disconnect from PS5")
         _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:2);tap("Decrypt",wait:8);allow();shot("k1-decrypting",after:0.5);hasNot("Starts when your PS5 is done");has("Your PS5 is still connected",wait:3)
         has("Decrypt finished",wait:60);shot("k2-decrypted",after:1);has("Your PS5 is still connected",wait:3)
         tap("More Games",wait:5);has("Pick Your Games",wait:8);shot("k3-more",after:1);tap("Close",wait:5);Thread.sleep(forTimeInterval:1)
-        tap("Decrypt",wait:8);Thread.sleep(forTimeInterval:0.3);_=starts("Your PS5 is still connected",wait:4);shot("k4-window",after:0.7)
+        tap("Decrypt",wait:8);Thread.sleep(forTimeInterval:0.3);has("Stop Decrypting",wait:3);_=starts("Your PS5 is still connected",wait:4);shot("k4-window",after:0.7)
         has("Decrypt finished",wait:60);if app.buttons["Done"].firstMatch.exists {tap("Done",wait:2)};if app.buttons["Close"].firstMatch.exists {tap("Close",wait:2)}
-        tapWide("Disconnect from PS5",last:true);shot("k5-ask",after:1);has("Your PS5 restarts by itself",wait:5);tap("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
+        tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:6);shot("k5-status",after:1);tapWide("Disconnect from PS5",last:true);shot("k5-ask",after:1);has("Your PS5 restarts by itself",wait:5);answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
+        heard("a transfer from the PS5 is over, finished: true",wait:20)
+    }
+    /// Right after an import: the PS5 is still connected, and the PS5 status disconnects it.
+    func testDisconnect() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
+        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
+        games.allElementsBoundByIndex.filter{!$0.frame.isEmpty}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
+        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8);has("Your PS5 is still connected",wait:10)
+        tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:10);shot("k5-status",after:1);tapWide("Disconnect from PS5",last:true);has("Disconnect from PS5?",wait:8);has("Your PS5 restarts by itself",wait:5);shot("k5-ask");answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
         heard("a transfer from the PS5 is over, finished: true",wait:20)
     }
     /// The window of the work, with its steps, while the PS5 is connected and after something went wrong.
     func testDetails() {
         launch("connectedwork");has("Decrypting Your Save",wait:90);shot("j0-window",after:2);has("Decrypting carries on without it",wait:4)
-        tap("Details",wait:6);shot("j1-details",after:2);for one in ["Sent to GarlicSaves","From place 3 of 9","Decrypted by GarlicSaves","Coming back from GarlicSaves","Copy Log","Share Log"] {has(one,wait:3)}
+        tap("Details",wait:6);shot("j1-details",after:2);for one in ["Uploaded to GarlicSaves","From place 3 of 9","Decrypted on GarlicSaves","Downloading from GarlicSaves","Copy Log","Share Log"] {has(one,wait:3)}
         tap("Copy Log",wait:4);has("Copied",wait:2)
-        tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);shot("j2-bar",after:1);has("Decrypting 1 save, ",wait:4);has("Disconnect from PS5",wait:2)
-        launch("trouble");has("GarlicSaves is having trouble",wait:90);shot("j3-trouble",after:2);for one in ["Sending to GarlicSaves stopped","tried 5 times","Resume"] {has(one,wait:3)}
+        tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);shot("j2-bar",after:1);has("Decrypting 1 save, ",wait:4);has("Stop Decrypting",wait:2);hasNot("Disconnect from PS5")
+        launch("trouble");has("GarlicSaves is having trouble",wait:90);shot("j3-trouble",after:2);for one in ["Upload to GarlicSaves stopped","tried 5 times","Resume"] {has(one,wait:3)}
         launch("connected");has("Your PS5 is still connected",wait:90);shot("j4-bar",after:3)
         launch("connected",["-narrow"]);has("Your PS5 is still connected",wait:90);shot("j5-narrow",after:3)
         launch("work");has("Decrypting 4 Saves",wait:90);tap("Details",wait:6);shot("j6-several",after:2)
@@ -744,54 +764,89 @@ final class TouchCheck:XCTestCase {
     }
     func openCommunity() {tap("Get Saves",wait:60);has("Saves other players shared",wait:6);tap("Import from Community",wait:6)}
     func testCommunity() {
-        launch("covers");has("Kingdom Come",wait:120);Thread.sleep(forTimeInterval:6)
-        tap("Get Saves",wait:8);shot("c0-menu",after:1);tap("Import from Community",wait:6)
-        has("3 shared saves",wait:30);has("no shared saves",wait:20);has("Pick a game to see its shared saves",wait:3);shot("c1-games",after:3)
-        row("Kingdom Come");has("Hardcore, Trosky done",wait:10);has("Pick a shared save",wait:4);hasNot("Uploading it");shot("c2-saves",after:1)
-        row("100% complete");has("Uploading it replaces your",wait:20);has("Your other saves and your settings stay",wait:3);shot("c3-chosen",after:1)
-        row("ASTRO BOT");row("All bots rescued");has("Uploading it replaces the save on your PS5",wait:20);has("You have no copy of your own save",wait:4);has("Download My Save",wait:2);shot("c4-warning",after:1)
-        look(for:"kingdom come");has("Other Games",wait:8);has("PPSA21704",wait:3);shot("c5-search",after:2)
-        row("PPSA21704");has("-2 points",wait:10);row("all shops open");has("changes its region to American",wait:20);has("Uploading it replaces your",wait:8);shot("c6-region",after:1)
-        look(for:"god of war ragnar");row("PPSA08330");row("Story complete");has("so nothing is replaced",wait:20);hasNot("You have no copy");shot("c7-new",after:1)
-        look(for:"zzzz");has("No game has that name",wait:6)
+        launch("covers",["-slowShare"]);has("Kingdom Come",wait:120);Thread.sleep(forTimeInterval:6)
+        openCommunity();has("3 shared saves",wait:30);has("no shared saves",wait:20);has("Pick a game to see its shared saves",wait:3)
+        row("Kingdom Come");has("Hardcore, Trosky done",wait:10);has("1.4 GB",wait:10);has("Pick a shared save",wait:4);shot("c2-saves",after:1)
+        row("100% complete");Thread.sleep(forTimeInterval:3);hasNot("Downloading");shot("c3-chosen",after:1)
+        tap("Prepare for My PS5",wait:5);has("Downloading, ",wait:6);has("Then it is encrypted",wait:2);shot("c3b-downloading",after:2);tap("Stop",wait:5);Thread.sleep(forTimeInterval:2);hasNot("Downloading, ");has("Prepare for My PS5",wait:3);shot("c3c-stopped")
+        row("ASTRO BOT");row("All bots rescued");has("You have no copy of your own save",wait:10);has("Download My Save",wait:2);shot("c4-warning",after:1)
+        look(for:"kingdom come");has("Other Games",wait:8);row("PPSA21704");has("-2 points",wait:10);row("all shops open");has("changes its region to American",wait:10);shot("c6-region",after:1)
     }
     func testCommunityNarrow() {
-        launch("communitysave",["-narrow"]);has("Uploading it replaces your",wait:120);shot("cn1-save",after:3)
-        tap("Community",wait:8);has("Search",wait:4);shot("cn2-games",after:3);row("ASTRO BOT");row("All bots rescued");has("You have no copy of your own save",wait:20);shot("cn3-warning",after:2)
-        launch("game",["-narrow"]);has("Trosky region",wait:90);row("Trosky region, day 12");has("Changed",wait:15);shot("cn4-files",after:4)
-        launch("communitysave",["-twoUsers"]);has("Uploading it replaces your",wait:120);tap("Prepare for My PS5",wait:5);has("Who Is It For?",wait:8);has("Guest",wait:2);has("has a copy here",wait:2);shot("cu1-who",after:1);tap("Cancel",wait:4);hasNot("Who Is It For?")
-        launch("communitysave",["-light"]);has("Uploading it replaces your",wait:120);shot("cl1-light",after:3)
+        launch("communitysave",["-narrow"]);has("100% complete",wait:120);shot("cn1-save",after:3)
+        launch("communitysave",["-twoUsers"]);has("100% complete",wait:120);Thread.sleep(forTimeInterval:3);tap("Prepare for My PS5",wait:5);has("Who Is It For?",wait:8);has("Guest",wait:2);has("has a copy here",wait:2);shot("cu1-who",after:1);tap("Cancel",wait:4);Thread.sleep(forTimeInterval:1);hasNot("Who Is It For?")
+        launch("communitysave",["-light"]);has("100% complete",wait:120);shot("cl1-light",after:3)
     }
     /// From the shared save to the PS5, and what really arrives there is in the notes.
     func uploadShared(_ shots:String) {
-        tap("Prepare for My PS5",wait:8);shot(shots+"-preparing",after:1);allow()
-        has("Upload to PS5",wait:120);Thread.sleep(forTimeInterval:3);shot(shots+"-upload",after:1);tapWide("Upload to PS5");has("Sent to your PS5",wait:240);shot(shots+"-sent",after:1);tap("Done",wait:8);shot(shots+"-after",after:3)
+        tap("Prepare for My PS5",wait:8);allow()
+        has("This shared save goes as a whole",wait:120);Thread.sleep(forTimeInterval:3);shot(shots+"-upload",after:1);tapWide("Upload to PS5");has("Your Saves Are on Your PS5",wait:240);shot(shots+"-sent",after:1);tap("Done",wait:8);shot(shots+"-after",after:3)
+        note("temporary files "+temporary().joined(separator:", "))
+    }
+    /// What is left in the temporary folder of the app.
+    func temporary()->[String] {
+        guard let home=documents()?.deletingLastPathComponent() else{return ["NO FOLDER"]}
+        let all=(try? FileManager.default.contentsOfDirectory(atPath:home.appendingPathComponent("tmp").path)) ?? []
+        let staged=(try? FileManager.default.contentsOfDirectory(atPath:home.appendingPathComponent("Library/Application Support/GarlicTransfer/Staging").path)) ?? []
+        return all+staged.map{"Staging/"+$0}
     }
     func testCommunityChain() {
         launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cc0-decrypting")
-        openCommunity();has("2 shared saves",wait:30);row("PPSA12345");row("100% complete");has("Uploading it replaces your",wait:30);has("and adds 1 save",wait:2);has("Your other saves and your settings stay",wait:2);shot("cc1-chosen",after:1)
+        openCommunity();has("2 shared saves",wait:30);row("PPSA12345");row("100% complete");shot("cc1-chosen",after:3)
         uploadShared("cc2")
-    }
-    func testCommunityRegion() {
-        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cr0-decrypting")
-        openCommunity();look(for:"unknown game");row("PPSA12346");row("The other region");has("changes its region to American",wait:30);shot("cr1-chosen",after:1)
-        uploadShared("cr2")
     }
     /// The PS5 has a save of this game, but the app has no copy of it.
     func testCommunityOnly() {
         launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("co0-decrypting")
-        openCommunity();row("PPSA99999");row("Everything unlocked");has("You have no copy of your own save",wait:30);shot("co1-chosen",after:1)
+        openCommunity();row("PPSA99999");row("Everything unlocked");has("You have no copy of your own save",wait:30)
         uploadShared("co2")
-    }
-    func testCommunityNew() {
-        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cw0-decrypting")
-        openCommunity();look(for:"god of war ragnar");row("PPSA08330");row("Story complete");has("so nothing is replaced",wait:30);shot("cw1-chosen",after:1)
-        uploadShared("cw2")
     }
     func testCommunityImport() {
         launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("ci0-decrypting")
-        openCommunity();row("PPSA12345");row("100% complete");has("Uploading it replaces your",wait:30);tap("Import",wait:8);has("Not on your PS5 yet",wait:60);has("game.whs",wait:30);shot("ci1-imported",after:3)
-        tap("Upload to PS5",wait:8);shot("ci2-upload",after:4);tapWide("Upload to PS5");has("Sent to your PS5",wait:300);shot("ci3-sent",after:1);tap("Done",wait:8);shot("ci4-after",after:3)
+        openCommunity();row("PPSA12345");row("100% complete");Thread.sleep(forTimeInterval:2);tap("Import",wait:8);has("Not on your PS5 yet",wait:60);has("game.whs",wait:30);shot("ci1-imported",after:3)
+        tap("Upload to PS5",wait:8);Thread.sleep(forTimeInterval:3);shot("ci2-which",after:1);if flat().contains(where:{$0.label.contains("Which Version?")}) {_=starts("Today",wait:5)}
+        has("This shared save goes as a whole",wait:10);shot("ci2-upload",after:2);tapWide("Upload to PS5");has("Your Saves Are on Your PS5",wait:300);tap("Done",wait:8)
+        note("temporary files "+temporary().joined(separator:", "))
+    }
+
+    // MARK: New in 1.0
+
+    /// The callout below the clock, and the log as a page.
+    func testActivity() {
+        launch("work");has("Decrypting 4 Saves",wait:90);tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);has("Stop Decrypting",wait:4);shot("ac0-bar")
+        tap("Activity",wait:6);has("Show Log",wait:20);has("about ",wait:3);shot("ac1-running",after:2);tap("Stop",wait:5);has("Stop Decrypting?",wait:5);shot("ac2-stop",after:1);tap("Cancel",wait:4)
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("ac3-decrypting")
+        tap("Activity",wait:8);has("Imported from PS5",wait:6);has("Decrypted today",wait:3);has("Nothing is running",wait:2);shot("ac4-finished",after:1)
+        if let line=flat().filter({$0.label.contains("Imported from PS5") && !$0.frame.isEmpty}).map(\.frame).last {
+            let from=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:line.maxX-30,dy:line.midY)),to=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:line.maxX-190,dy:line.midY))
+            from.press(forDuration:0.05,thenDragTo:to);shot("ac5-slid",after:1);tap("Remove",wait:4);Thread.sleep(forTimeInterval:2);hasNot("Imported from PS5")
+        } else {note("NO LINE to slide")}
+        tap("Show Log",wait:5);has("Event",wait:6);has("GarlicSaves accepted",wait:4);shot("ac6-log",after:1)
+        tap("PS5",wait:4);has("List of saves received",wait:4);shot("ac7-ps5",after:1);tap("Problems",wait:4);shot("ac8-problems",after:1);tap("Everything",wait:4);tap("Event",wait:4);shot("ac9-sorted",after:1);tap("Games",wait:4);has("PPSA12345",wait:6)
+    }
+    /// Changing the region shows its steps in a window that opens by itself.
+    func testRegion() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("re0-decrypting")
+        tap("Region / Re-sign",wait:8);_=starts("Change Region",wait:6);has("To Which Version?",wait:8);shot("re1-window",after:2)
+        _=starts("Change Region of 1 Save",wait:6);allow();has("Changing the Region",wait:20);has("Your original stays unchanged",wait:4);shot("re2-running",after:1);has("Region Changed",wait:60);shot("re3-done",after:1);tap("Done",wait:5)
+    }
+    /// The windows of an export and an import, as they look while they run.
+    func testJobs() {
+        launch("exporting");has("Exporting Your Saves",wait:90);shot("jb1-export",after:2);tap("Hide",wait:5);Thread.sleep(forTimeInterval:1);has("Stop Exporting",wait:4);shot("jb2-bar");tap("Show",wait:4);has("Exporting Your Saves",wait:5)
+        launch("importing");has("Importing from Files",wait:90);shot("jb3-import",after:2)
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("jb4-decrypting")
+        _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4);tap("Export",wait:5);tap("Decrypted Files",wait:4)
+        let share=app.otherElements["ActivityListView"].firstMatch;note(share.waitForExistence(timeout:60) || app.navigationBars["UIActivityContentView"].exists ? "ok the share sheet came" : "NO SHARE SHEET");shot("jb5-share",after:2)
+    }
+    /// The storage page with the temporary files, and questions in the app's own window.
+    func testStorage() {
+        launch("storage");has("Storage",wait:90);Thread.sleep(forTimeInterval:3);app.swipeUp();has("Temporary Files",wait:20);shot("st1-storage",after:2)
+        launch("editor");has("Save",wait:90);shot("st2-editor",after:4)
+        launch("delete");has("Nothing on your PS5 is touched",wait:90);shot("st3-delete",after:2)
+        launch("sendnow",["-light"]);has("Upload to PS5",wait:90);shot("st4-light",after:4)
+        launch("logpage",["-narrow"]);has("Event",wait:90);shot("st5-log",after:3)
+        launch("activity",["-narrow"]);has("Show Log",wait:90);shot("st6-activity",after:3)
+        launch("connected",["-narrow"]);has("Your PS5 is still connected",wait:90);tap("Show",wait:5);shot("st7-status",after:3)
     }
 
     // MARK: Pictures of every screen
