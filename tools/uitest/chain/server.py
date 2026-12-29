@@ -6,6 +6,29 @@ jobs, uploads, lock = {}, {}, threading.Lock()
 LOG = open(sys.argv[2], "a") if len(sys.argv) > 2 else sys.stderr
 SLOW = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 fail_next = {"n": 0}
+# Backups in the cloud. A part takes longer when a test wants to stop it.
+CLOUD_PART, clouds, hold = 4 * 1024 * 1024, {}, {"s": 0.6}
+
+
+def backup(game, account, saves):
+    files = [(name, image(name, size, name.encode())) for name, size in saves]
+    head = json.dumps({"title": game, "owner": hashlib.sha256(account.encode()).hexdigest(), "files": [{"name": n, "size": len(d)} for n, d in files]}).encode()
+    data = b"GS1!" + struct.pack(">I", len(head)) + head + b"".join(d for _, d in files)
+    return data + hashlib.sha256(data).digest()
+
+
+def stored(name, game, data, made, state="ready"):
+    key = uuid.uuid4().hex
+    clouds[key] = {"name": name, "title_id": game, "data": data, "size": len(data) if data else 0, "created_at": made, "state": state, "parts": {}}
+    return key
+
+
+def looked(data):
+    """What another app finds in a backup."""
+    length = struct.unpack(">I", data[4:8])[0]
+    head = json.loads(data[8:8 + length])
+    good = data[:4] == b"GS1!" and hashlib.sha256(data[:-32]).digest() == data[-32:] and 8 + length + sum(f["size"] for f in head["files"]) + 32 == len(data)
+    return ("good" if good else "WRONG"), head["title"], head["owner"][:8], [f["name"] for f in head["files"]]
 
 
 def log(*words):
@@ -135,12 +158,61 @@ class Garlic(BaseHTTPRequestHandler):
                 return self.give(shared(game), kind="application/zip")
             log("savedb list", game)
             return self.give({"entries": [{"id": i, "title": t, "title_id": game, "description": d, "platform": "ps5", "score": s} for i, t, d, s in SHARED.get(game, [])], "has_next": False})
+        if path == "/api/v1/cloud/list":
+            log("cloud list")
+            return self.give({"write": True, "backups": [{"id": k, "title_id": c["title_id"], "name": c["name"], "size_bytes": c["size"], "state": c["state"], "created_at": c["created_at"]} for k, c in clouds.items()]})
+        part = re.fullmatch(r"/pilot/(\w+)", path)
+        if part and part[1] in clouds:
+            if self.headers.get("X-Worker-Key"): log("WRONG, the storage got the sign-in")
+            data, span = clouds[part[1]]["data"], re.fullmatch(r"bytes=0-(\d+)", self.headers.get("Range", ""))
+            log("cloud get", part[1][:4], self.headers.get("Range", "all"))
+            if not span: time.sleep(hold["s"] * 3); return self.give(data, kind="application/octet-stream")
+            some = data[:int(span[1]) + 1]
+            self.send_response(206)
+            self.send_header("Content-Range", f"bytes 0-{len(some) - 1}/{len(data)}")
+            self.send_header("Content-Length", str(len(some)))
+            self.end_headers()
+            try: self.wfile.write(some)
+            except OSError: pass
+            return
         log("?", path)
         self.give({"error": "not found"}, 404)
+
+    def do_PUT(self):
+        path, body = self.path.split("?")[0], self.body()
+        part = re.fullmatch(r"/pilot/(\w+)", path)
+        if self.headers.get("X-Worker-Key"): log("WRONG, the storage got the sign-in")
+        if not part or part[1] not in clouds: log("cloud part for nobody"); return self.give(b"", 404)
+        number = int(re.search(r"part=(\d+)", self.path)[1])
+        time.sleep(hold["s"])
+        if fail_next.get("part") == number: fail_next["part"] = None; log("cloud part", number, "refused once"); return self.give(b"", 503)
+        clouds[part[1]]["parts"][number] = body
+        log("cloud part", number, len(body))
+        self.give(b"")
 
     def do_POST(self):
         path, body = self.path.split("?")[0], self.body()
         if not self.headers.get("X-Worker-Key"): return self.give({"error": "sign in"}, 401)
+        if path == "/test/hold": hold["s"] = float(body or b"0.6"); return self.give({"ok": True})
+        if path == "/api/v1/cloud/start":
+            ask = json.loads(body)
+            key = stored(ask["name"], ask["title_id"], b"", time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime()), "uploading")
+            clouds[key]["size"] = ask["size"]
+            log("cloud start", ask["name"], ask["size"])
+            return self.give({"id": key, "part_size": CLOUD_PART, "urls": [f"http://127.0.0.1:{sys.argv[1]}/pilot/{key}?part={i}" for i in range(-(-ask["size"] // CLOUD_PART))]})
+        part = re.fullmatch(r"/api/v1/cloud/(finish|delete|download)", path)
+        if part:
+            key = json.loads(body)["id"]
+            if key not in clouds: return self.give({"error": "Backup not found."}, 404)
+            log("cloud", part[1], clouds[key]["name"])
+            if part[1] == "delete": del clouds[key]; return self.give({"ok": True})
+            if part[1] == "download": return self.give({"url": f"http://127.0.0.1:{sys.argv[1]}/pilot/{key}"})
+            up = clouds[key]
+            up["data"] = b"".join(up["parts"][i] for i in sorted(up["parts"]))
+            if len(up["data"]) != up["size"]: log("WRONG size", len(up["data"]), up["size"]); return self.give({"error": "incomplete"}, 400)
+            up["state"] = "ready"
+            log("cloud has", *looked(up["data"]))
+            return self.give({"ok": True})
         if path == "/test/fail": fail_next["n"] = int(body or b"1"); return self.give({"ok": True})
         if path == "/api/upload/init":
             ask, name = json.loads(body), str(uuid.uuid4())
@@ -187,5 +259,10 @@ class Garlic(BaseHTTPRequestHandler):
         log("?", path)
         self.give({"error": "not found"}, 404)
 
+
+# One of somebody else, and one another app made for a PS4 game.
+stored("PPSA08330.gsbackup", "PPSA08330", backup("PPSA08330", "0123456789abcdef", [("sdimg_gow1", 3_000_000)]), "2026-12-02T23:05:00.000Z")
+stored("CUSA12345.gsbackup", "CUSA12345", b"x" * 100, "2026-12-03T23:05:00.000Z")
+fail_next["part"] = 1
 
 ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Garlic).serve_forever()

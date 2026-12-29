@@ -25,7 +25,7 @@ final class TouchCheck:XCTestCase {
     /// Windows and menus come after the page behind them, so the last one is in front.
     func find(_ label:String,_ index:Int=0)->XCUIElement {
         let exact=NSPredicate(format:"label == %@",label),screen=app.frame
-        let buttons=app.buttons.matching(exact).allElementsBoundByIndex.filter{!$0.frame.isEmpty && screen.contains(CGPoint(x:$0.frame.midX,y:$0.frame.midY))}
+        let buttons=app.buttons.matching(exact).allElementsBoundByIndex.filter{$0.frame.real && screen.contains(CGPoint(x:$0.frame.midX,y:$0.frame.midY))}
         if index==0,let last=buttons.last {return last}
         if buttons.count>index {return buttons[index]}
         return app.descendants(matching:.any).matching(exact).element(boundBy:index)
@@ -34,7 +34,7 @@ final class TouchCheck:XCTestCase {
         let end=Date().addingTimeInterval(wait)
         while Date()<end {
             let item=find(label,index)
-            if item.exists && !item.frame.isEmpty {item.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("tapped "+label);return true}
+            if item.exists,item.frame.real {item.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("tapped "+label);return true}
             Thread.sleep(forTimeInterval:0.5)
         }
         note("MISSING "+label);return false
@@ -62,7 +62,7 @@ final class TouchCheck:XCTestCase {
     @discardableResult func bring(_ words:String,files:Bool=false,pulls:Int=9)->CGRect? {
         let size=app.frame.size,line=size.width>700 && app.textFields["Search all files of this game"].exists ? size.width*0.33 : 0
         for n in 0..<pulls {
-            let seen=flat().filter{$0.label.contains(words) && !$0.frame.isEmpty && $0.frame.height<120 && $0.frame.width>4 && ($0.elementType != .button || $0.frame.width>60) && (line==0 || ($0.frame.midX>line)==files)}.map(\.frame)
+            let seen=flat().filter{$0.label.contains(words) && $0.frame.real && $0.frame.height<120 && $0.frame.width>4 && ($0.elementType != .button || $0.frame.width>60) && (line==0 || ($0.frame.midX>line)==files)}.map(\.frame)
             if let good=seen.first(where:{$0.midY>size.height*0.18 && $0.midY<size.height*0.93}) {return good}
             if n==pulls-1 {break}
             let up=seen.first.map{$0.midY>size.height*0.5} ?? true,x=line==0 ? 0.5 : files ? 0.62 : 0.16
@@ -75,7 +75,7 @@ final class TouchCheck:XCTestCase {
     func dots(_ text:String) {
         // The saves of the made-up game have the same name. The size is on the right.
         if text.hasSuffix(" MB") {
-            let rows=flat().filter{$0.label.contains("Day 12") && !$0.frame.isEmpty && $0.frame.midX<app.frame.width*0.33 && $0.frame.height<120 && $0.frame.height>40}.map(\.frame)
+            let rows=flat().filter{$0.label.contains("Day 12") && $0.frame.real && $0.frame.midX<app.frame.width*0.33 && $0.frame.height<120 && $0.frame.height>40}.map(\.frame)
             for row in rows {
                 press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1.5)
                 if flat().contains(where:{$0.label.contains(text) && $0.frame.midX>app.frame.width*0.33 && $0.frame.midY<app.frame.height*0.6 && $0.frame.midY>app.frame.height*0.25}) {note("chose "+text);return}
@@ -87,7 +87,7 @@ final class TouchCheck:XCTestCase {
     }
     /// The dots beside the buttons of the chosen save.
     func more() {
-        let all=flat().filter{$0.elementType == .button && $0.label=="More" && !$0.frame.isEmpty && $0.frame.midY>app.frame.height*0.12}.map(\.frame)
+        let all=flat().filter{$0.elementType == .button && $0.label=="More" && $0.frame.real && $0.frame.midY>app.frame.height*0.12}.map(\.frame)
         guard let one=all.last else{note("NO DOTS");return}
         press(at:CGPoint(x:one.midX,y:one.midY));note("dots");Thread.sleep(forTimeInterval:1)
     }
@@ -99,14 +99,14 @@ final class TouchCheck:XCTestCase {
         let one=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",words)).firstMatch
         guard one.waitForExistence(timeout:wait) else{note("MISSING "+words);return false}
         // Something with the same words can lie behind a window.
-        if one.isHittable {one.tap()} else if let front=flat().last(where:{$0.label.hasPrefix(words) && !$0.frame.isEmpty}) {press(at:CGPoint(x:front.frame.midX,y:front.frame.midY))}
+        if one.isHittable {one.tap()} else if let front=flat().last(where:{$0.label.hasPrefix(words) && $0.frame.real}) {press(at:CGPoint(x:front.frame.midX,y:front.frame.midY))}
         note("tapped "+words);Thread.sleep(forTimeInterval:1);return true
     }
     /// An answer in the app's own question. Its few words are part of the button.
     func answer(_ title:String,wait:Double=8) {
-        let one=app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@ OR label == %@",title+",",title)),end=Date().addingTimeInterval(wait)
+        let end=Date().addingTimeInterval(wait)
         while Date()<end {
-            if let front=one.allElementsBoundByIndex.last(where:{!$0.frame.isEmpty}) {front.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("answered "+title);Thread.sleep(forTimeInterval:1);return}
+            if let front=flat().last(where:{$0.elementType == .button && ($0.label==title || $0.label.hasPrefix(title+",")) && $0.frame.real})?.frame {press(at:CGPoint(x:front.midX,y:front.midY));note("answered "+title);Thread.sleep(forTimeInterval:1);return}
             Thread.sleep(forTimeInterval:0.5)
         }
         note("NO ANSWER "+title)
@@ -288,7 +288,7 @@ final class TouchCheck:XCTestCase {
     /// The button in the window, which is wider than the one on the page behind it.
     func tapWide(_ label:String,last:Bool=false) {
         let any=app.buttons.matching(NSPredicate(format:"label == %@",label));_=any.firstMatch.waitForExistence(timeout:20)
-        let all=any.allElementsBoundByIndex.filter{!$0.frame.isEmpty}
+        let all=any.allElementsBoundByIndex.filter{$0.frame.real}
         guard let one=last ? all.last(where:{$0.isHittable}) ?? all.last : all.max(by:{$0.frame.width<$1.frame.width}) else{note("MISSING wide "+label);return}
         note("wide \(label) \(Int(one.frame.width)) of \(all.count), can be pressed: \(one.isEnabled)");one.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
     }
@@ -362,7 +362,7 @@ final class TouchCheck:XCTestCase {
     func getAll(_ shots:String) {
         _=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
-        let front=games.allElementsBoundByIndex.filter{!$0.frame.isEmpty};note("\(front.count) times PPSA12345");front.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        let front=games.allElementsBoundByIndex.filter{$0.frame.real};note("\(front.count) times PPSA12345");front.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
         let gets=app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}
         gets.last?.tap();has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3)
         leavePS5();has("Saves Imported",wait:60)
@@ -388,14 +388,70 @@ final class TouchCheck:XCTestCase {
     func kept()->[String] {Array(Set(files("Backups").compactMap {path in let parts=path.split(separator:"/");return parts.count>2 ? parts[1]+"/"+parts[2] : nil}).subtracting(Self.before)).sorted()}
     /// Restore in one of the rows, from the top, and the question.
     func restore(_ row:Int,_ question:String,_ name:String) {
-        let all=flat().filter{$0.elementType == .button && $0.label=="Restore" && !$0.frame.isEmpty}.map(\.frame).sorted{$0.midY<$1.midY}
+        let all=flat().filter{$0.elementType == .button && $0.label=="Restore" && $0.frame.real}.map(\.frame).sorted{$0.midY<$1.midY}
         guard all.indices.contains(row) else{note("NO RESTORE \(row) of \(all.count)");return}
         press(at:CGPoint(x:all[row].midX,y:all[row].midY));has(question,wait:8);shot(name,after:1);answer("Restore")
     }
     func answer(_ word:String) {
-        let one=app.alerts.buttons[word].firstMatch;note(one.waitForExistence(timeout:8) ? "ok asked first" : "NO QUESTION");one.tap()
+        answer(word,wait:8)
         let end=Date().addingTimeInterval(30);while word=="Restore",Date()<end,flat().contains(where:{$0.label.contains("A backup is always")}) {Thread.sleep(forTimeInterval:0.5)}
         Thread.sleep(forTimeInterval:2)
+    }
+    /// How long the pretend storage takes for a part.
+    func hold(_ seconds:Double) {
+        var ask=URLRequest(url:URL(string:"http://127.0.0.1:8099/test/hold")!);ask.httpMethod="POST";ask.setValue("x",forHTTPHeaderField:"X-Worker-Key");ask.httpBody=Data("\(seconds)".utf8)
+        let over=expectation(description:"hold");URLSession.shared.dataTask(with:ask) {_,_,_ in over.fulfill()}.resume();wait(for:[over],timeout:20)
+    }
+    func server(_ words:String,_ times:Int?=nil,wait:Double=5) {
+        let end=Date().addingTimeInterval(wait);while jobs(words)<(times ?? 1),Date()<end {Thread.sleep(forTimeInterval:0.5)}
+        let count=jobs(words);note((times==nil ? count>0 : count==times!) ? "ok server: "+words : "WRONG server \(count) times: "+words)
+    }
+    /// The question in front has two buttons.
+    func two(_ title:String,_ button:String,_ name:String?=nil) {has(title,wait:10);if let name {shot(name,after:0.7)};answer(button)}
+    /// Back up to the cloud, stop it, back up again, import it as a version of its own, and delete it.
+    func testCloud() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
+        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
+        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
+        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8)
+        tap("Show",wait:8);tapWide("Disconnect from PS5",last:true);two("Disconnect from PS5?","Disconnect","o0-ask");Thread.sleep(forTimeInterval:6)
+        _=starts("PPSA12345",wait:15);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("Versions on This iPad",wait:8);has("There is no backup of this game yet",wait:15);shot("o1-tab")
+        hold(25);tap("Back Up to Cloud",wait:6);two("Back Up to Cloud?","Back Up","o2-ask");has("Backing Up to Cloud",wait:15);has("Uploading to GarlicSaves",wait:20);shot("o3-moving",after:4)
+        tap("Hide",wait:5);shot("o4-bar",after:1.5);tap("Activity",wait:6);has("Backing up ",wait:6);shot("o5-activity",after:1);away()
+        tap("Stop Backing Up",wait:8);server("cloud delete",1,wait:15);hasNot("Backing up to cloud")
+        hold(0.8);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);tap("Back Up to Cloud",wait:6);two("Back Up to Cloud?","Back Up")
+        has("Backed Up to Cloud",wait:60);shot("o6-done",after:1);server("cloud has good PPSA12345");server("refused once",1)
+        tap("Done",wait:5);Thread.sleep(forTimeInterval:1);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("Original from PS5, 3 saves",wait:15);has("Backed Up",wait:3);shot("o7-there",after:1);tap("Close",wait:5)
+        tap("Games",wait:6);tap("Get Saves",wait:6);has("Your backups on GarlicSaves",wait:5);shot("o8-menu",after:0.7);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);hasNot("CUSA");shot("o9-tree",after:1.5)
+        hold(2);tapWide("Import");has("Importing from Cloud",wait:15);shot("p1-coming",after:2);has("Imported from Cloud",wait:60);shot("p2-came",after:1);tap("Show the Game",wait:5);has("PPSA12345",wait:10);shot("p3-game",after:2)
+        note(files("Downloads").filter{$0.contains("sdimg_playline0")}.count==2 ? "ok two versions" : "WRONG \(files("Downloads"))")
+        tap("Games",wait:6);tap("Get Saves",wait:6);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);_=starts("God of War",wait:5);shot("p4-other",after:1);tapWide("Import")
+        has("another PSN account",wait:30);shot("p5-refused",after:1);server("bytes=0-");tap("Close",wait:5)
+        tap("Get Saves",wait:6);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);tapWide("Delete");two("Delete This Cloud Backup?","Delete","p6-delete");has("1 backup, ",wait:10);server("cloud delete",2);shot("p7-less",after:1)
+        note(temporary().isEmpty ? "ok no temporary files" : "LEFT \(temporary())");note(jobs("WRONG")==0 ? "ok nothing wrong on the server" : "WRONG on the server")
+    }
+    /// Edits are encrypted on the way, and the app goes to sleep in the middle.
+    func testCloudEdits() {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);getAll("q0-decrypting");put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
+        _=starts("PPSA12345",wait:10);has(" files",wait:10);shot("q1-files",after:1);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);shot("q2-pad",after:1);tap("In the Cloud",wait:8)
+        hold(4);tap("Back Up to Cloud",wait:6);has("With Your Edits",wait:10);has("without your edits",wait:3);shot("q3-ask",after:0.7);answer("With Your Edits")
+        has("Keep the app open until the upload starts",wait:10);shot("q4-preparing",after:1);has("You can use other apps",wait:120);shot("q5-moving",after:1)
+        XCUIDevice.shared.press(.home);server("cloud has good PPSA12345",wait:90);shot("q6-asleep");app.activate();has("Backed Up to Cloud",wait:30);shot("q7-done",after:1);tap("Done",wait:5)
+        server("-edited-3-saves.gsbackup");hasNot("Encrypting Is Done");_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("With your edits, 3 saves",wait:15);shot("q8-there",after:1)
+        // It comes back, and goes to the PS5 without having been decrypted here.
+        hold(0.6);tapWide("Import",last:true);has("Imported from Cloud",wait:60);tap("Show the Game",wait:5);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:3);shot("s1-which");_=starts("Change",wait:3)
+        if let row=app.buttons.matching(NSPredicate(format:"label CONTAINS 'From Cloud'")).allElementsBoundByIndex.last(where:{$0.frame.real}) {row.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()} else {note("NO CLOUD ROW")};has("From Cloud",wait:3);shot("s2-cloud",after:1);has("This is a backup from the cloud",wait:5);has("Your PS5 is waiting for these saves",wait:15)
+        tapWide("Upload to PS5");has("Your Saves Are on Your PS5",wait:240);shot("s3-sent",after:1);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes",wait:3);heard("got sdimg_settings 1000000 bytes",wait:3);tap("Done",wait:5)
+        note(temporary().isEmpty ? "ok no temporary files" : "LEFT \(temporary())");note(jobs("WRONG")==0 ? "ok nothing wrong on the server" : "WRONG on the server")
+    }
+    /// The code on the TV, and a new file in a save.
+    func testSmallThings() {
+        launch("setup");has("Check My Setup",wait:90);has("Explain",wait:20);shot("r1-setup",after:4)
+        let field=app.textFields["Error code on your PS5"].firstMatch;field.tap();field.typeText("ce1082551");shot("r2-typed",after:1);tap("Explain",wait:5);shot("r3-page",after:6);app.terminate()
+        launch("game");has(" files",wait:90);has("Add File",wait:10);shot("r4-game",after:2);tap("Add File",wait:5);shot("r5-picker",after:5)
     }
     /// Edits get a backup of the whole game, it comes back, and what the PS5 did not change is not decrypted twice.
     func testBackups() {
@@ -407,14 +463,14 @@ final class TouchCheck:XCTestCase {
         heard("looks around: found the iPad",wait:3);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3)
         tap("Done",wait:8);note("backups "+kept().joined(separator:", "));note(kept().count==1 ? "ok only the edited save" : "WRONG \(kept().count) saves in backups")
         put([0x9F,0x86,0x01,0],[1,2,3,4]);leave()
-        openBackups();shot("m3-window");has("As It Came From Your PS5",wait:5);has("Before an upload, 1 edited",wait:3);has("3 folders, 1 edited",wait:3);has("The other folders are as they came from your PS5",wait:3)
+        openBackups();shot("m3-window");has("Original from PS5",wait:5);has("Before an upload, 1 edited",wait:3);has("3 saves, 1 edited",wait:3);has("The other saves are as they came from your PS5",wait:3)
         tap("Back Up",wait:5);has("Backed Up",wait:15);has("Made by you, 1 edited",wait:5);shot("m4-made",after:1);note("backups \(kept().count)")
         // The one from before the upload. What is there now has a backup already, so it gets no second one.
         restore(1,"Restore the Whole Game?","m5-ask");holds([0x9F,0x86,0x01,0]);shot("m6-restored");note(kept().count==2 ? "ok no second one of the same" : "WRONG \(kept().count) backups")
-        openBackups();hasNot("Before a restore");tap("Only This One",wait:6);has("Restore Only This Folder?",wait:6);shot("m7-one",after:1);answer("Restore");holds([1,2,3,4])
+        openBackups();hasNot("Before a restore");tap("Only This One",wait:6);has("Restore Only This Save?",wait:6);shot("m7-one",after:1);answer("Restore");holds([1,2,3,4])
         openBackups();restore(2,"Remove Your Edits?","m8-ask");holds([0xA2,0x30,0,0]);note(kept().count==2 ? "ok still two" : "WRONG \(kept().count) backups")
         openBackups();has("Nothing to Back Up",wait:6);shot("m9-plain")
-        let dots=flat().filter{$0.elementType == .button && $0.label=="More" && !$0.frame.isEmpty}.map(\.frame).max{$0.midY<$1.midY}
+        let dots=flat().filter{$0.elementType == .button && $0.label=="More" && $0.frame.real}.map(\.frame).max{$0.midY<$1.midY}
         if let dots {press(at:CGPoint(x:dots.midX,y:dots.midY));shot("n1-menu",after:1);tap("Delete",wait:5);has("Delete This Backup?",wait:5);answer("Delete");note(kept().count==1 ? "ok one backup less" : "WRONG \(kept().count) after deleting")} else {note("NO DOTS")}
         tap("Close",wait:6)
         // The same saves once more.
@@ -440,7 +496,7 @@ final class TouchCheck:XCTestCase {
     /// Ticking files, and saves next to them.
     func circle(_ words:String,files:Bool=false) {
         guard let row=bring(words,files:files) else{return}
-        let y=row.midY,all=flat().filter{$0.elementType == .button && !$0.frame.isEmpty && $0.frame.width<60 && abs($0.frame.midY-y)<16 && ($0.frame.midX>app.frame.width*0.33)==files}.map(\.frame)
+        let y=row.midY,all=flat().filter{$0.elementType == .button && $0.frame.real && $0.frame.width<60 && abs($0.frame.midY-y)<16 && ($0.frame.midX>app.frame.width*0.33)==files}.map(\.frame)
         guard let one=all.min(by:{$0.midX<$1.midX}) else{note("NO CIRCLE at "+words);return}
         press(at:CGPoint(x:one.midX,y:one.midY));note("circle of "+words);Thread.sleep(forTimeInterval:1)
     }
@@ -452,18 +508,18 @@ final class TouchCheck:XCTestCase {
         // The name of a save only shows its files.
         dots("Kuttenberg, main quest");has("2 files",wait:4);hasNot("1 save");shot("q2-other")
         circle("Kuttenberg, main quest");has("1 save, 2 files",wait:4);has("All ",wait:3);shot("q3-mixed")
-        dots("Trosky region, day 12");if let name=flat().filter({$0.label=="All Files" && !$0.frame.isEmpty}).last {press(at:CGPoint(x:name.frame.midX,y:name.frame.midY));Thread.sleep(forTimeInterval:1)} else {note("NO CIRCLE before Name")}
+        dots("Trosky region, day 12");if let name=flat().filter({$0.label=="All Files" && $0.frame.real}).last {press(at:CGPoint(x:name.frame.midX,y:name.frame.midY));Thread.sleep(forTimeInterval:1)} else {note("NO CIRCLE before Name")}
         has("2 saves",wait:4);has("files selected",wait:3);has("Upload to PS5",wait:3);shot("q4-all")
         if let one=bring("autosave371.whs",files:true) {press(at:CGPoint(x:one.midX,y:one.midY));Thread.sleep(forTimeInterval:1)};has("1 save, ",wait:3);tap("Delete",wait:4);shot("q5-delete",after:1);has("Files?",wait:4);tap("Cancel",wait:4)
         tap("Select None",wait:2);tap("Done",wait:4);Thread.sleep(forTimeInterval:1)
         // What a search found.
         tap("Select",wait:5);let field=app.textFields["Search all files of this game"].firstMatch;field.tap();Thread.sleep(forTimeInterval:2);keyboard();app.typeText("autosave35\n");Thread.sleep(forTimeInterval:3)
-        if let name=flat().filter({$0.label=="All Files" && !$0.frame.isEmpty}).last {press(at:CGPoint(x:name.frame.midX,y:name.frame.midY));Thread.sleep(forTimeInterval:1)} else {note("NO CIRCLE before Name")}
+        if let name=flat().filter({$0.label=="All Files" && $0.frame.real}).last {press(at:CGPoint(x:name.frame.midX,y:name.frame.midY));Thread.sleep(forTimeInterval:1)} else {note("NO CIRCLE before Name")}
         has("9 files",wait:4);shot("q6-found");tap("Delete",wait:4);has("Delete 9 Files?",wait:4);tap("Delete 9 Files",wait:4);Thread.sleep(forTimeInterval:6);shot("q7-deleted");has("Nothing selected",wait:4)
         // Half a screen: no second Select.
         launch("game",["-narrow"]);has("Kuttenberg, main quest",wait:90);Thread.sleep(forTimeInterval:5);tap("Select",wait:5);shot("q8-narrow",after:1)
         func words(_ text:String) {
-            guard let one=flat().filter({$0.label.contains(text) && !$0.frame.isEmpty && $0.frame.height<120 && ($0.elementType != .button || $0.frame.width>60)}).map(\.frame).last else{note("NOT ON SCREEN "+text);return}
+            guard let one=flat().filter({$0.label.contains(text) && $0.frame.real && $0.frame.height<120 && ($0.elementType != .button || $0.frame.width>60)}).map(\.frame).last else{note("NOT ON SCREEN "+text);return}
             press(at:CGPoint(x:one.midX,y:one.midY));note("pressed "+text);Thread.sleep(forTimeInterval:2)
         }
         words("Trosky region, day 12");shot("q9-narrowfiles");has("Tap the ones you want",wait:4);words("autosave371.whs");has("1 of ",wait:4);shot("r0-narrowone");tap("Saves",wait:4);has("1 of ",wait:4);shot("r1-narrowsaves",after:1)
@@ -474,7 +530,7 @@ final class TouchCheck:XCTestCase {
         tap("Get Saves",wait:120);getAll("v0-decrypting");Self.before=[];Self.before=Set(kept())
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
         _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4);tap("Select",wait:5)
-        let rows=flat().filter{$0.elementType == .button && !$0.frame.isEmpty && $0.frame.width<60 && $0.frame.midX<self.app.frame.width*0.12 && ($0.label.contains("Day 12"))}.map(\.frame).sorted{$0.midY<$1.midY}
+        let rows=flat().filter{$0.elementType == .button && $0.frame.real && $0.frame.width<60 && $0.frame.midX<self.app.frame.width*0.12 && ($0.label.contains("Day 12"))}.map(\.frame).sorted{$0.midY<$1.midY}
         note("\(rows.count) circles")
         for (n,row) in rows.enumerated() {
             press(at:CGPoint(x:row.midX,y:row.midY));Thread.sleep(forTimeInterval:1)
@@ -589,7 +645,7 @@ final class TouchCheck:XCTestCase {
         launch("covers",["-chain"])
         tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60);Thread.sleep(forTimeInterval:2)
         for id in ["PPSA12345","PPSA99999"] {
-            let all=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",id)).allElementsBoundByIndex.filter{!$0.frame.isEmpty}
+            let all=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",id)).allElementsBoundByIndex.filter{$0.frame.real}
             all.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();note("\(all.count) times "+id);Thread.sleep(forTimeInterval:1)
         }
         shot("x0-picked");app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
@@ -652,7 +708,7 @@ final class TouchCheck:XCTestCase {
         launch("game");has("Kuttenberg, main quest",wait:120);Thread.sleep(forTimeInterval:6)
         dots("Trosky region, day 12")
         for (n,name) in ["Name","Size","Last Saved"].enumerated() {
-            guard let one=flat().filter({$0.label==name && $0.elementType == .button && !$0.frame.isEmpty}).last else{note("NO TITLE "+name);continue}
+            guard let one=flat().filter({$0.label==name && $0.elementType == .button && $0.frame.real}).last else{note("NO TITLE "+name);continue}
             press(at:CGPoint(x:one.frame.midX,y:one.frame.midY));Thread.sleep(forTimeInterval:1.5)
             note("by \(name): "+flat().filter{$0.label.contains(".whs") && $0.elementType == .button}.prefix(3).map(\.label).joined(separator:" | "));shot("c\(n)-by",after:0.3)
         }
@@ -710,7 +766,7 @@ final class TouchCheck:XCTestCase {
         tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60);has("Disconnecting restarts your PS5",wait:5)
         note(app.textFields["Search"].firstMatch.exists ? "ok a search for two games" : "NO SEARCH")
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
-        games.allElementsBoundByIndex.filter{!$0.frame.isEmpty}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
         app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
         has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8);Thread.sleep(forTimeInterval:2);shot("k0-bar");has("Your PS5 is still connected",wait:4);has("To play, tap Show and disconnect it",wait:2);has("More Games",wait:2);has("PS5 connected",wait:2);hasNot("Disconnect from PS5")
         _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:2);tap("Decrypt",wait:8);allow();shot("k1-decrypting",after:0.5);hasNot("Starts when your PS5 is done");has("Your PS5 is still connected",wait:3)
@@ -726,7 +782,7 @@ final class TouchCheck:XCTestCase {
         launch("covers",["-chain"])
         tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
-        games.allElementsBoundByIndex.filter{!$0.frame.isEmpty}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
         app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
         has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8);has("Your PS5 is still connected",wait:10)
         tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:10);shot("k5-status",after:1);tapWide("Disconnect from PS5",last:true);has("Disconnect from PS5?",wait:8);has("Your PS5 restarts by itself",wait:5);shot("k5-ask");answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
@@ -749,7 +805,7 @@ final class TouchCheck:XCTestCase {
     func row(_ words:String,wait:Double=12) {
         let end=Date().addingTimeInterval(wait)
         while Date()<end {
-            if let one=flat().filter({$0.label.contains(words) && !$0.frame.isEmpty && $0.frame.height<230 && app.frame.contains(CGPoint(x:$0.frame.midX,y:$0.frame.midY)) && $0.elementType != .textField}).map(\.frame).last {
+            if let one=flat().filter({$0.label.contains(words) && $0.frame.real && $0.frame.height<230 && app.frame.contains(CGPoint(x:$0.frame.midX,y:$0.frame.midY)) && $0.elementType != .textField}).map(\.frame).last {
                 press(at:CGPoint(x:one.midX,y:one.midY));note("pressed "+words);Thread.sleep(forTimeInterval:2);return
             }
             Thread.sleep(forTimeInterval:0.5)
@@ -788,7 +844,8 @@ final class TouchCheck:XCTestCase {
         guard let home=documents()?.deletingLastPathComponent() else{return ["NO FOLDER"]}
         let all=(try? FileManager.default.contentsOfDirectory(atPath:home.appendingPathComponent("tmp").path)) ?? []
         let staged=(try? FileManager.default.contentsOfDirectory(atPath:home.appendingPathComponent("Library/Application Support/GarlicTransfer/Staging").path)) ?? []
-        return all+staged.map{"Staging/"+$0}
+        let cloud=(try? FileManager.default.contentsOfDirectory(atPath:home.appendingPathComponent("Library/Application Support/GarlicTransfer/Cloud").path)) ?? []
+        return all+staged.map{"Staging/"+$0}+cloud.map{"Cloud/"+$0}
     }
     func testCommunityChain() {
         launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("cc0-decrypting")
@@ -817,7 +874,7 @@ final class TouchCheck:XCTestCase {
         tap("Activity",wait:6);has("Show Log",wait:20);has("about ",wait:3);shot("ac1-running",after:2);tap("Stop",wait:5);has("Stop Decrypting?",wait:5);shot("ac2-stop",after:1);tap("Cancel",wait:4)
         launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("ac3-decrypting")
         tap("Activity",wait:8);has("Imported from PS5",wait:6);has("Decrypted today",wait:3);has("Nothing is running",wait:2);shot("ac4-finished",after:1)
-        if let line=flat().filter({$0.label.contains("Imported from PS5") && !$0.frame.isEmpty}).map(\.frame).last {
+        if let line=flat().filter({$0.label.contains("Imported from PS5") && $0.frame.real}).map(\.frame).last {
             let from=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:line.maxX-30,dy:line.midY)),to=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:line.maxX-190,dy:line.midY))
             from.press(forDuration:0.05,thenDragTo:to);shot("ac5-slid",after:1);tap("Remove",wait:4);Thread.sleep(forTimeInterval:2);hasNot("Imported from PS5")
         } else {note("NO LINE to slide")}
@@ -887,4 +944,8 @@ final class TouchCheck:XCTestCase {
         tap("Activity",wait:6);shot("i4-activity",after:3)
         tap("Games",wait:8);shot("i5-games",after:3);has("Last Saved",wait:5)
     }
+}
+extension CGRect {
+    /// An element that is just going away says it is somewhere in infinity.
+    var real:Bool {!isEmpty && midX.isFinite && midY.isFinite}
 }

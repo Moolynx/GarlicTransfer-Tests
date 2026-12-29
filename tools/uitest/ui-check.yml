@@ -53,7 +53,7 @@ jobs:
           set -o pipefail
           if [[ "${{ matrix.part }}" == touch* ]]; then WHAT="build-for-testing -scheme TouchCheck"; else WHAT="build -scheme GarlicTransfer"; fi
           xcodebuild $WHAT -project GarlicTransfer.xcodeproj -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- \
             | grep -E "error:|BUILD"
       - name: Picture each screen
         if: steps.turn.outputs.go == 'yes'

@@ -14,6 +14,8 @@ shutil.copy(U + '/chain/server.py', R + '/TouchCheck/server.py')
 
 s = rd('/Sources/GarlicCore/Service/GarlicSaves.swift')
 wr('/Sources/GarlicCore/Service/GarlicSaves.swift', sub(s, 'URL(string: "https://garlicsaves.com")!', 'URL(string: "http://127.0.0.1:8099")!'))
+s = rd('/Sources/GarlicCore/Files/CloudFile.swift')
+wr('/Sources/GarlicCore/Files/CloudFile.swift', sub(s, 'part = 32 * 1024 * 1024', 'part = 4 * 1024 * 1024'))
 s = rd('/App/Secrets.swift')
 s = sub(s, '    static func load() -> SignIn? { ', '    static func load() -> SignIn? { UICheckSeed.active ? (UICheckSeed.screen == "start" ? nil : Chain.signIn) : ')
 s = sub(s, '    static func load(_ host: String) -> Data? {\n', '    static func load(_ host: String) -> Data? {\n        if UICheckSeed.active { return UICheckSeed.screen == "start" ? nil : Data((0..<32).map { UInt8($0) }) }\n')
@@ -176,7 +178,7 @@ wr(p, sub(s, '        .task {await load(editor.copy,editor.path,editor.title)}\n
         }
 '''))
 p = '/project.yml'; s = rd(p)
-s = sub(s, '        UILaunchScreen: {}\n', '        UILaunchScreen: {}\n        UIRequiresFullScreen: true\n        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}\n')
+s = sub(s, '        UILaunchScreen: {}\n', '        UILaunchScreen: {}\n        UIRequiresFullScreen: true\n        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}\n')
 s = re.sub(r'UISupportedInterfaceOrientations: \[.*\]', 'UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationLandscapeLeft]', s)
 s += '''
   TouchCheck:
@@ -207,3 +209,9 @@ schemes:
       targets: [TouchCheck]
 '''
 wr(p, s)
+
+# What the cloud and the windows do is told in the notes.
+p = '/App/Model/ModelLog.swift'; s = rd(p)
+wr(p, sub(s, '        logLines.append(line)\n', '        logLines.append(line)\n        if UICheckSeed.active, topic == "Cloud" || problem { Chain.note("log \\(topic): \\(words)") }\n'))
+p = '/App/AppShell.swift'; s = rd(p)
+wr(p, sub(s, '            .onChange(of: model.finishedWork) { _, work in\n', '            .onChange(of: window?.id) { _, id in if UICheckSeed.active { Chain.note("window \\(id ?? "none")") } }\n            .onChange(of: model.finishedWork) { _, work in\n'))
