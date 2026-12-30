@@ -235,7 +235,7 @@ final class TouchCheck:XCTestCase {
         for (index,page) in ["GarlicSaves","PSN Accounts","My PS5","Storage","Background Work","About","Appearance"].enumerated() {
             _=starts(page,wait:8);shot(String(format:"%02d-set",91+index),after:2)
         }
-        _=starts("App Icon",wait:8);shot("a0-icons",after:2);_=starts("Chill Onion",wait:8);shot("a1-iconasked",after:4)
+        tap("Teal icon",wait:8);shot("a1-iconasked",after:4)
         if app.alerts.count>0 {note("alert "+app.alerts.firstMatch.label);app.alerts.buttons.firstMatch.tap()}
         let board=XCUIApplication(bundleIdentifier:"com.apple.springboard")
         if board.alerts.count>0 {note("system alert "+board.alerts.firstMatch.label);board.alerts.buttons.firstMatch.tap()}
@@ -407,6 +407,62 @@ final class TouchCheck:XCTestCase {
         let end=Date().addingTimeInterval(wait);while jobs(words)<(times ?? 1),Date()<end {Thread.sleep(forTimeInterval:0.5)}
         let count=jobs(words);note((times==nil ? count>0 : count==times!) ? "ok server: "+words : "WRONG server \(count) times: "+words)
     }
+    // MARK: 1.3
+
+    /// The account the pretend GarlicSaves talks about. `used` is nil when the plan has no cloud.
+    func plan(_ kind:String?,days:Double=0,more:String="",used:Double?=nil,closed:Bool=false) {
+        let end=ISO8601DateFormatter().string(from:Date().addingTimeInterval(days*86_400))
+        let account=kind.map{"{\"username\":\"tester\",\"supporter\":\(days>0),\"subscription_type\":\"\($0)\",\"supporter_until\":\"\(end)\"\(more.replacingOccurrences(of:"END",with:end))}"} ?? "{\"username\":\"tester\",\"supporter\":false}"
+        var ask=URLRequest(url:URL(string:"http://127.0.0.1:8099/test/plan")!);ask.httpMethod="POST";ask.setValue("x",forHTTPHeaderField:"X-Worker-Key")
+        ask.httpBody=Data("{\"account\":\(account),\"used\":\(used.map{String(Int($0))} ?? "null"),\"closed\":\(closed)}".utf8)
+        let over=expectation(description:"plan");URLSession.shared.dataTask(with:ask) {_,_,_ in over.fulfill()}.resume();wait(for:[over],timeout:20)
+    }
+    /// The page of the account with every kind of plan, the PS5 status, and signing out.
+    func testPlans() {
+        plan("supporter",days:27.2,used:6_200_000_000);launch("garlic")
+        for one in ["28 days left","Supporter, no automatic renewal","18.8 GB left","25% of 25 GB used","1 backup, 6.2 GB","Renew Priority","View plans and pricing"] {has(one,wait:one=="28 days left" ? 90 : 10)}
+        hasNot("Sign In Again");hasNot("Your Page at GarlicSaves");shot("b1-supporter")
+        plan("monthly",days:11.5,more:",\"auto_renew\":true,\"next_renewal\":\"END\"",used:22_000_000_000);launch("garlic")
+        for one in ["Renews in 12 days","Monthly, renews automatically","3 GB left","88% of 25 GB used","Manage Priority"] {has(one,wait:one.hasPrefix("Renews") ? 60 : 10)};shot("b2-monthly")
+        plan("one_time",days:2.5);launch("garlic");for one in ["3 days left","30-day pass, no automatic renewal","Not included in this plan"] {has(one,wait:one=="3 days left" ? 60 : 15)};shot("b3-short")
+        plan("supporter",days:-3);launch("garlic");has("Ended",wait:60);has("Saves are processed in the free queue");hasNot("Cloud Space");shot("b4-ended")
+        // A new plan with a cloud shows it at once, and not only a day later.
+        plan("supporter",days:120,used:25_000_000_000);leave();has("120 days left",wait:30);has("No space left",wait:15);shot("b5-new")
+        tap("Sign Out",wait:8);two("Sign Out?","Sign Out","b6-ask");has("Not Signed In",wait:10);hasNot("Priority plan");has("Sign In");shot("b7-out")
+        plan("supporter",days:27.2,used:6_200_000_000);launch("dashboard");has("28 days left, cloud 25% used",wait:60);shot("b8-status");_=starts("GarlicSaves",wait:6);has("Renew Priority",wait:10);shot("b9-there")
+        // Without Priority, a closed queue is the only thing that stops an import.
+        plan(nil,closed:true);launch("covers",["-chain"]);tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);has("has closed its free queue",wait:30);has("Get Priority",wait:5);shot("c1-closed")
+        plan(nil);launch("garlic");has("None",wait:60);has("Get Priority",wait:5);shot("c2-none")
+        plan("supporter",days:1000,used:0)
+    }
+    /// Everything about the look is on one page.
+    func testAppearance() {
+        launch("settings");has("Mode",wait:90);for one in ["Theme","App Icon","Text Size","Game Covers","Refresh Covers","Display"] {has(one,wait:5)};shot("d1-page")
+        tap("White theme",wait:8);has("White",wait:5);shot("d2-white");tap("Gold theme",wait:8);shot("d3-back")
+        tap("Neon theme",wait:8);shot("d4-neon");tap("Purple theme",wait:8);shot("d5-purple")
+        tap("Custom Theme",wait:8);has("Icons, links and selected items",wait:8);shot("d6-custom");app.navigationBars.buttons.firstMatch.tap();has("Refresh Covers",wait:8)
+        app.sliders.firstMatch.adjust(toNormalizedSliderPosition:1);has("+3",wait:5);shot("d7-large");app.sliders.firstMatch.adjust(toNormalizedSliderPosition:0.4);shot("d8-size")
+        tap("Gold theme",wait:8);tap("Teal icon",wait:8);Thread.sleep(forTimeInterval:3)
+        let board=XCUIApplication(bundleIdentifier:"com.apple.springboard");if board.alerts.count>0 {note("ok system alert "+board.alerts.firstMatch.label);board.alerts.buttons.firstMatch.tap()}
+        has("Teal",wait:5);shot("d9-icon")
+        launch("settings",["-narrow"]);has("Mode",wait:60);shot("e1-narrow")
+    }
+    /// The PS5 also wants its console settings: the upload stops, says why, and works the next time.
+    func testConsoleSettings() {
+        foreign("f1-game",more:["-consoleSettings"]);_=starts("Manage",wait:8);tap("Upload to PS5",wait:6);has("your own saves of this game",wait:10);tapWide("Upload to PS5")
+        has("The upload was stopped",wait:120);has("select only Saved Data",wait:5);has("Nothing was sent",wait:3);heard("ok got no console settings",wait:10);shot("f2-stopped")
+        tapWide("Upload to PS5");has("Your Saves Are on Your PS5",wait:260);shot("f3-sent",after:1);heard("said goodbye: 0",wait:5)
+    }
+
+    /// What the cloud window changes is right on the page of the account at once.
+    func testCloudSpace() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:90);has("Your backups on GarlicSaves",wait:20);Thread.sleep(forTimeInterval:3);_=starts("Import from Cloud",wait:8);has("1 backup",wait:30);shot("g1-one")
+        tapWide("Import");has("Imported from Cloud",wait:90);tap("Close",wait:5);Thread.sleep(forTimeInterval:2)
+        tap("Get Saves",wait:8);has("Your backups on GarlicSaves",wait:20);Thread.sleep(forTimeInterval:3);_=starts("Import from Cloud",wait:8);has("1 backup",wait:30)
+        tapWide("Delete");two("Delete This Cloud Backup?","Delete","g2-ask");server("cloud delete",1,wait:15);Thread.sleep(forTimeInterval:2);shot("g3-none");tap("Close",wait:5)
+        tap("Settings",wait:8);_=starts("GarlicSaves",wait:8);has("25 GB left",wait:15);has("0% of 25 GB used",wait:5);shot("g4-space")
+    }
+
     /// The question in front has two buttons.
     func two(_ title:String,_ button:String,_ name:String?=nil) {has(title,wait:10);if let name {shot(name,after:0.7)};answer(button)}
     /// Back up to the cloud, stop it, back up again, import it as a version of its own, and delete it.
@@ -451,7 +507,7 @@ final class TouchCheck:XCTestCase {
         server("-edited-3-saves.gsbackup");hasNot("Encrypting Is Done");_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("With your edits, 3 saves",wait:15);shot("q8-there",after:1)
         // It comes back, and goes to the PS5 without having been decrypted here.
         hold(0.6);tapWide("Import",last:true);has("Imported from Cloud",wait:60);tap("Show the Game",wait:5);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:3);shot("s1-which");_=starts("Change",wait:3)
-        if let row=app.buttons.matching(NSPredicate(format:"label CONTAINS 'From Cloud'")).allElementsBoundByIndex.last(where:{$0.frame.real}) {row.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()} else {note("NO CLOUD ROW")};has("From Cloud",wait:3);shot("s2-cloud",after:1);has("This is a backup from the cloud",wait:5);has("Your PS5 is waiting for these saves",wait:15)
+        if let row=app.buttons.matching(NSPredicate(format:"label CONTAINS 'From Cloud'")).allElementsBoundByIndex.last(where:{$0.frame.real}) {row.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()} else {note("NO CLOUD ROW")};has("From Cloud",wait:3);shot("s2-cloud",after:1);has("This is a backup from the cloud",wait:5);has("Your PS5 is ready to receive these saves",wait:15)
         tapWide("Upload to PS5");has("Your Saves Are on Your PS5",wait:240);shot("s3-sent",after:1);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes",wait:3);heard("got sdimg_settings 1000000 bytes",wait:3);tap("Done",wait:5)
         note(temporary().isEmpty ? "ok no temporary files" : "LEFT \(temporary())");note(jobs("WRONG")==0 ? "ok nothing wrong on the server" : "WRONG on the server")
     }
@@ -466,7 +522,7 @@ final class TouchCheck:XCTestCase {
         launch("covers",["-chain"])
         tap("Get Saves",wait:90);getAll("m0-decrypting");Self.before=[];Self.before=Set(kept())
         put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
-        _=starts("PPSA12345",wait:10);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:8);shot("m1-upload");has("Your PS5 is waiting for these saves",wait:15)
+        _=starts("PPSA12345",wait:10);tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:8);shot("m1-upload");has("Your PS5 is ready to receive these saves",wait:15)
         tapWide("Upload to PS5");has("Your PS5 chose this iPad already",wait:10);shot("m2-encrypting",after:0.5);has("Your Saves Are on Your PS5",wait:240)
         heard("looks around: found the iPad",wait:3);heard("said goodbye: 0");heard("got sdimg_playline0 12000000 bytes, changed",wait:3)
         tap("Done",wait:8);note("backups "+kept().joined(separator:", "));note(kept().count==1 ? "ok only the edited save" : "WRONG \(kept().count) saves in backups")
@@ -691,7 +747,7 @@ final class TouchCheck:XCTestCase {
         dots("Playline 4");shot("a3-missing",after:12);has("The files of this save are missing",wait:10)
         dots("Trosky region, day 12");shot("a4-files",after:1);has("autosave372.whs",wait:5);hasNot("Show All")
         more();shot("a5-savemenu",after:0.5);for one in ["Show in Files","Re-sign","Details","Delete"] {has(one,wait:2)};hasNot("Rename");hasNot("Backup / Restore");away()
-        tap("Export",wait:4);shot("a6-export",after:1);for one in ["PS5 Original","Decrypted Files","Encrypted Save"] {has(one,wait:2)};away()
+        tap("Export",wait:4);shot("a6-export",after:1);for one in ["Original from PS5","Decrypted Files","Encrypted Save"] {has(one,wait:2)};away()
         if let one=bring("autosave371.whs",files:true) {press(at:CGPoint(x:one.midX,y:one.midY),1.2);shot("a7-filemenu",after:1);for name in ["Show in Files","Replace"] {has(name,wait:2)};hasNot("Undo Changes");away()}
         if let one=bring("Trosky region, day 12") {press(at:CGPoint(x:one.midX,y:one.midY),1.2);shot("a8-hold",after:1);for name in ["Show in Files","Re-sign"] {has(name,wait:2)};hasNot("Backup / Restore");away()}
         swipe("autosave371.whs",left:true,"a9-fileleft",["Delete","Replace"],not:["Undo Changes"],files:true)
@@ -802,7 +858,7 @@ final class TouchCheck:XCTestCase {
         tap("Details",wait:6);shot("j1-details",after:2);for one in ["Uploaded to GarlicSaves","From place 3 of 9","Decrypted on GarlicSaves","Downloading from GarlicSaves","Copy Log","Share Log"] {has(one,wait:3)}
         tap("Copy Log",wait:4);has("Copied",wait:2)
         tap("Hide",wait:6);Thread.sleep(forTimeInterval:1);shot("j2-bar",after:1);has("Decrypting 1 save, ",wait:4);has("Stop Decrypting",wait:2);hasNot("Disconnect from PS5")
-        launch("trouble");has("GarlicSaves is having trouble",wait:90);shot("j3-trouble",after:2);for one in ["Upload to GarlicSaves stopped","tried 5 times","Resume"] {has(one,wait:3)}
+        launch("trouble");has("GarlicSaves has a problem",wait:90);shot("j3-trouble",after:2);for one in ["Upload to GarlicSaves stopped","tried 5 times","Resume"] {has(one,wait:3)}
         launch("connected");has("Your PS5 is still connected",wait:90);shot("j4-bar",after:3)
         launch("connected",["-narrow"]);has("Your PS5 is still connected",wait:90);shot("j5-narrow",after:3)
         launch("work");has("Decrypting 4 Saves",wait:90);tap("Details",wait:6);shot("j6-several",after:2)
@@ -818,8 +874,8 @@ final class TouchCheck:XCTestCase {
     }
     func bringDetails() {app.swipeUp();Thread.sleep(forTimeInterval:1);tap("Details",wait:6);app.swipeUp();Thread.sleep(forTimeInterval:1)}
     /// A backup of somebody else comes in and is signed for the user of the PS5 on its way there.
-    func foreign(_ shots:String,region:Bool=false) {
-        launch("covers",["-chain"])
+    func foreign(_ shots:String,region:Bool=false,more:[String]=[]) {
+        launch("covers",["-chain"]+more)
         tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
         games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
@@ -829,7 +885,7 @@ final class TouchCheck:XCTestCase {
     }
     /// From "Upload to PS5" until the PS5 has it.
     func sendForeign(_ shots:String,_ words:String) {
-        has("signed for ",wait:8);has("take",wait:3);has("the place of your own saves",wait:3);has("Account",wait:3);shot(shots+"-review",after:1);tapWide("Upload to PS5")
+        has("signed for ",wait:8);has("your own saves of this game",wait:3);has("Account",wait:3);shot(shots+"-review",after:1);tapWide("Upload to PS5")
         has("Preparing Your Saves",wait:20);has(words,wait:20);has("stay unchanged",wait:4);shot(shots+"-preparing",after:1)
         has("Your Saves Are on Your PS5",wait:260);shot(shots+"-sent",after:1);tap("Done",wait:6);Thread.sleep(forTimeInterval:2);shot(shots+"-after",after:1)
         heard("log Work: Deleted",wait:5);note(jobs("WRONG")==0 ? "ok nothing wrong on the server" : "WRONG on the server");note(temporary().isEmpty ? "ok no temporary files" : "LEFT \(temporary())")

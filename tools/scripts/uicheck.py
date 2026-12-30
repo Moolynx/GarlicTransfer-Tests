@@ -77,7 +77,7 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
         model.selectedConsole = UICheckSeed.console
         let onGame = ["game", "connected", "connectedwork", "trouble", "restore", "restoreplain", "gameold", "problem", "send", "sendnow", "sendold", "getting", "work", "worked", "failed", "paused", "steps", "sending", "sent", "stepsmany", "sendingmany", "region", "delete", "facts", "editor", "encrypt", "finished"]
         let settings: [String: SettingsPage] = ["settings": .appearance, "garlic": .garlicSaves, "accounts": .accounts, "console": .console, "storage": .storage, "oldcopies": .storage, "about": .about, "background": .background]
-        let deep: [String: SettingsPage] = ["themes": .themes, "custom": .customTheme, "textsize": .textSize, "icons": .appIcon, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
+        let deep: [String: SettingsPage] = ["custom": .customTheme, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
         if onGame.contains(screen) { page = .game(kcd) }
         if screen == "community" { page = .community }
         model.knownGames[UICheckSeed.console.host] = [kcd, "PPSA21564", "PPSA14251"]
@@ -148,7 +148,7 @@ s = sub(s, '    // MARK: Body\n', '''    private func prepareUICheck() async {
 s = sub(s, '        AnyView(pages)\n', '        AnyView(pages.task { await prepareUICheck() })\n')
 wr(p, s)
 p = '/App/Looks.swift'; s = rd(p)
-wr(p, sub(s, '    static func load() -> Looks { ', '    static func load() -> Looks { if ProcessInfo.processInfo.arguments.contains("-light") { var light = Looks(); light.mode = .light; return light }; return '))
+wr(p, sub(s, '    static func load() -> Looks { ', '    static func load() -> Looks { if ProcessInfo.processInfo.arguments.contains("-light") { var light = Looks(); light.choose(.light); return light }; return '))
 p = '/App/AppShell.swift'; s = rd(p)
 s = sub(s, '        AnyView(pages.task { await prepareUICheck() })\n', '        AnyView(pages.frame(maxWidth: ProcessInfo.processInfo.arguments.contains("-narrow") ? 375 : .infinity).task { await prepareUICheck() })\n')
 wr(p, s)

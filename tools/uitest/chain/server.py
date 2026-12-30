@@ -8,6 +8,8 @@ SLOW = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 fail_next = {"n": 0}
 # Backups in the cloud. A part takes longer when a test wants to stop it.
 CLOUD_PART, clouds, hold = 4 * 1024 * 1024, {}, {"s": 0.6}
+# What a test says about the account: its plan, the room it uses in the cloud, and whether the free queue is closed.
+plan = {}
 
 
 def backup(game, account, saves):
@@ -145,10 +147,10 @@ class Garlic(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/api/v1/stats":
-            return self.give({"queued": 4, "workers_online": 9, "timestamp": time.time(), "free_queued": 3, "free_running": 1, "free_queue_closed": False, "priority_queued": 1, "priority_running": 2, "online_now": 31, "total_users": 900,
+            return self.give({"queued": 4, "workers_online": 9, "timestamp": time.time(), "free_queued": 0 if plan.get("closed") else 3, "free_running": 1, "free_queue_closed": bool(plan.get("closed")), "priority_queued": 1, "priority_running": 2, "online_now": 31, "total_users": 900,
                               "stats": {"done": 90, "failed": 10, "total": 100, "spm": 2.5}, "op_stats": [{"operation": "decrypt", "done": 50, "failed": 5, "total": 55}]})
         if path == "/api/v1/account":
-            return self.give({"username": "tester", "supporter": True, "supporter_until": "2030-01-01T00:00:00Z", "subscription_type": "monthly"}) if self.headers.get("X-Worker-Key") else self.give({"error": "no key"}, 401)
+            return self.give(plan.get("account") or {"username": "tester", "supporter": True, "supporter_until": "2030-01-01T00:00:00Z", "subscription_type": "monthly"}) if self.headers.get("X-Worker-Key") else self.give({"error": "no key"}, 401)
         part = re.fullmatch(r"/api/v1/jobs/(\w+)(/result)?", path)
         if part and part[1] in jobs:
             job = jobs[part[1]]
@@ -171,6 +173,7 @@ class Garlic(BaseHTTPRequestHandler):
             return self.give({"entries": [{"id": i, "title": t, "title_id": game, "description": d, "platform": "ps5", "score": s} for i, t, d, s in SHARED.get(game, [])], "has_next": False})
         if path == "/api/v1/cloud/list":
             log("cloud list")
+            if "used" in plan: return self.give({"write": plan["used"] is not None, "backups": [{"id": "e" * 32, "title_id": "CUSA00001", "name": "a.gsbackup", "size_bytes": plan["used"], "state": "ready", "created_at": "2026-12-04T23:05:00Z"}] if plan["used"] else []})
             return self.give({"write": True, "backups": [{"id": k, "title_id": c["title_id"], "name": c["name"], "size_bytes": c["size"], "state": c["state"], "created_at": c["created_at"]} for k, c in clouds.items()]})
         part = re.fullmatch(r"/pilot/(\w+)", path)
         if part and part[1] in clouds:
@@ -207,6 +210,8 @@ class Garlic(BaseHTTPRequestHandler):
         if path == "/test/region":
             stored("PPSA12346.gsbackup", "PPSA12346", backup("PPSA12346", "0123456789abcdef", [("sdimg_region", 2_000_000)]), "2026-12-04T23:05:00.000Z")
             return self.give({"ok": True})
+        if path == "/test/plan":
+            plan.clear(); plan.update(json.loads(body)); log("plan", json.dumps(plan)); return self.give({"ok": True})
         if path == "/test/hold": hold["s"] = float(body or b"0.6"); return self.give({"ok": True})
         if path == "/api/v1/cloud/start":
             ask = json.loads(body)

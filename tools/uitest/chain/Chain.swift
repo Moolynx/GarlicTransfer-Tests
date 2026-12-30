@@ -70,6 +70,8 @@ enum Chain {
 
     // MARK: The PS5 that wants them back
 
+    /// The first time, the PS5 also wants its console settings.
+    private static var wantsSettings = ProcessInfo.processInfo.arguments.contains("-consoleSettings")
     static func sending() throws -> PS5Transfers.Place {
         var ports = LinkPorts()
         ports.command = try freePort(); ports.data = try freePort(); ports.search = try freePort(datagram: true)
@@ -84,6 +86,12 @@ enum Chain {
                     note("is connected")
                     try ps5.approve(command)
                     let data = try ps5.call(ports.data)
+                    if wantsSettings {
+                        wantsSettings = false
+                        _ = try data.ask(0xB4, Data(little: UInt32(0x0202_0000)) + Data(little: UInt32(7)) + Data(little: UInt64(4)), &wait)
+                        note((try? data.receive(&wait)) == nil ? "ok got no console settings" : "WRONG got console settings")
+                        return
+                    }
                     let ask = try data.ask(0xB2, Data(little: UInt32(1)) + Data(little: UInt32(1)), &wait)
                     let list = try PS5List(try data.answer(to: 0xB2, ask, limit: 10_000_000, &wait).body)
                     note("gets a list: " + list.games.map { "\($0.game) of \($0.user.name), \($0.size) bytes" }.joined(separator: "; "))

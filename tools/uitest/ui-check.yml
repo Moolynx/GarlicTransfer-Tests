@@ -131,11 +131,11 @@ jobs:
               many bar waitbar send sendnow sendold getting steps
               many sending sent dashboard finished problem work worked failed paused
             else
-              many garlic accounts console settings icons storage
-              many about log credits legal privacy terms background themes
+              many garlic accounts console settings storage
+              many about log credits legal privacy terms background custom
               many activity swap swapsave region encrypt facts
               pic pad-startget 14 -uiScreen start -uiGet -uiLandscape
-              many findid resign delete editor start textsize
+              many findid resign delete editor start
               xcrun simctl ui "$ID" appearance light; PRE=light
               many covers game pick dashboard steps
             fi ;;
