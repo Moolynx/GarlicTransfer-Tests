@@ -58,12 +58,23 @@ def decrypt(files):
     with zipfile.ZipFile(out, "w") as z:
         for name, data in files:
             assert data[0x800:0x808] == b"pfsSKKey", f"{name} is no save"
-            game = "PPSA99999" if "other" in name else "PPSA12345"
+            game = "PPSA99999" if "other" in name else "PPSA08330" if "gow" in name else "PPSA12346" if "region" in name else "PPSA12345"
             note = {"schema_version": 1, "platform": "PS5", "title_id": game, "encrypted_name": name, "original_image_size_bytes": len(data)}
             z.writestr(name + "/chives.json", json.dumps(note))
             z.writestr(name + "/data/slot.bin", hashlib.sha256(data).hexdigest().encode() + struct.pack("<i", 12450) + b"x" * 4000)
             z.writestr(name + "/sce_sys/keystone", b"k" * 96)
-            z.writestr(name + "/sce_sys/param.sfo", sfo(game, "f0debc9a78563412"))
+            z.writestr(name + "/sce_sys/param.sfo", sfo(game, "efcdab8967452301" if "gow" in name or "region" in name else "f0debc9a78563412"))
+    return out.getvalue()
+
+
+def resign(files, account):
+    """Encrypted saves, signed for somebody else. They keep their name and size."""
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for name, data in files:
+            assert data[0x800:0x808] == b"pfsSKKey", f"{name} is no encrypted save"
+            z.writestr(name, image(name, len(data), b"signed for " + account.encode()))
+            log("  resign", name, "for", account[:2])
     return out.getvalue()
 
 
@@ -193,6 +204,9 @@ class Garlic(BaseHTTPRequestHandler):
     def do_POST(self):
         path, body = self.path.split("?")[0], self.body()
         if not self.headers.get("X-Worker-Key"): return self.give({"error": "sign in"}, 401)
+        if path == "/test/region":
+            stored("PPSA12346.gsbackup", "PPSA12346", backup("PPSA12346", "0123456789abcdef", [("sdimg_region", 2_000_000)]), "2026-12-04T23:05:00.000Z")
+            return self.give({"ok": True})
         if path == "/test/hold": hold["s"] = float(body or b"0.6"); return self.give({"ok": True})
         if path == "/api/v1/cloud/start":
             ask = json.loads(body)
@@ -248,7 +262,7 @@ class Garlic(BaseHTTPRequestHandler):
                     result = json.dumps({"key1": one[:32], "nonce1": one[32:40], "key2": two[:32], "nonce2": two[32:40]}).encode()
                 elif kind == "decrypt": result = decrypt([f for name, data in files for f in unpack(name, data)])
                 elif kind == "encrypt": result = encrypt(files, fields["account_id"])
-                else: result = encrypt(files, fields["account_id"])
+                else: result = resign([f for name, data in files for f in unpack(name, data)], fields["account_id"])
             except Exception as problem: error = f"{type(problem).__name__}: {problem}"
             if kind != "ppr_derive" and fail_next["n"] > 0: fail_next["n"] -= 1; error = "mount error"
             with lock:

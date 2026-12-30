@@ -39,7 +39,7 @@ import GarlicCore
         }
     }
     private func lines(_ words:[String]) {
-        transferLines=words.map{LogLine(date:Date(),topic:"PS5",words:$0)}
+        transferLines=words.enumerated().map{LogLine(date:Date().addingTimeInterval(Double($0-words.count)*6),topic:"PS5",words:$1,problem:$1.hasPrefix("[App] Your PS5 did") ? true : nil)}
         transferStep=words.last{!$0.hasPrefix("[")} ?? ""
     }
     func uiCheckGames() {
@@ -56,7 +56,7 @@ import GarlicCore
         switch screen {
         case "connecting","power":
             transferring=true;transferKind = .get;getPhase = .connecting
-            lines(["[GarlicSaves] Ready","Connecting to your PS5","[PS5] Answered, protocol 4","Waiting for your PS5 to agree"])
+            lines(["[GarlicSaves] Checking the queue of GarlicSaves","[GarlicSaves] GarlicSaves has 4 jobs waiting","Connecting to your PS5","[PS5] Asking for session keys","[PS5] GarlicSaves works on the session keys","Waiting for your PS5 to agree"])
             getStep=1;getWantsPower=screen=="power"
         case "pick","pickcovers","pickmore":
             transferring=true;transferKind = .get;uiCheckGames();getPhase = .choosing
@@ -65,7 +65,7 @@ import GarlicCore
             transferring=true;transferKind = .get;uiCheckGames();getPhase = .copying
             getGames=[GetGame(id:3,titleID:"PPSA14251",size:13*mb,state:.done),GetGame(id:1,titleID:"PPSA21705",size:2019*mb,state:.copying),GetGame(id:2,titleID:"PPSA08664",size:2076*mb)]
             gotBefore=13*mb
-            lines(["Connecting to your PS5","Your PS5 agreed","Reading the list","Getting 3 games","[PS5] 13 MB of PPSA14251 arrived and checked","Getting PPSA21705"])
+            lines(["Connecting to your PS5","[PS5] Asking for session keys","Waiting for your PS5 to agree","Your PS5 agreed. Opening its saves","Reading the list of saves","[PS5] List of saves: 18432 bytes.","[PS5] Your PS5 has saves of 14 games.","[PS5] Importing PPSA14251, 13.6 MB.","[PS5] Importing PPSA21705, 2.12 GB."])
             transferCounter.begin(4108*mb)
             Task {for step in 0..<400 {transferCounter.moved(812*mb+Int64(step)*4*mb);try? await Task.sleep(nanoseconds:500_000_000)}}
         case "closing":transferring=true;transferKind = .get;finishGetting=true;getPhase = .closing
@@ -73,12 +73,12 @@ import GarlicCore
             getPhase = .arrived
             sessionDownloads=Set(downloads.filter{["PPSA08664","PPSA14251","PPSA21705"].contains($0.game)}.map(\.id))
         case "getproblem":
-            lines(["Connecting to your PS5","[PS5] No answer on port 1004"])
+            lines(["Connecting to your PS5","[PS5] No answer on port 1004","[App] Your PS5 did not respond."])
             transferProblem=PlainProblem.transfer(LinkError.unreachable("the PS5 did not respond"))
         case "steps","waitbar":
             transferring=true;transferKind = .send;sendPhase = .ready
             sendSubject=SendSubject(games:[.init(id:1,titleID:"PPSA21705",sizes:[507,498,501,512,1].map{UInt64($0*mb)})],user:"Player One")
-            lines(["Checking your saves","[App] Prepared 5 files, 2117074944 bytes.","[GarlicSaves] Ready","Waiting for your PS5"])
+            lines(["Checking your saves","[GarlicSaves] Checking the queue of GarlicSaves","[GarlicSaves] GarlicSaves has 4 jobs waiting","[App] Prepared 5 files of 1 game, 2117074944 bytes.","[PS5] Ready. The PS5 can come over IPv4.","Waiting for your PS5"])
             transferCounter.begin(2019*mb)
         case "sending":
             uiCheckTransfer("steps");sendSubject?.order=[1];sendConnected=true;sendPhase = .sending

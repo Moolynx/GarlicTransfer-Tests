@@ -398,8 +398,9 @@ final class TouchCheck:XCTestCase {
         Thread.sleep(forTimeInterval:2)
     }
     /// How long the pretend storage takes for a part.
-    func hold(_ seconds:Double) {
-        var ask=URLRequest(url:URL(string:"http://127.0.0.1:8099/test/hold")!);ask.httpMethod="POST";ask.setValue("x",forHTTPHeaderField:"X-Worker-Key");ask.httpBody=Data("\(seconds)".utf8)
+    func hold(_ seconds:Double) {tell(seconds,"hold")}
+    func tell(_ seconds:Double,_ what:String) {
+        var ask=URLRequest(url:URL(string:"http://127.0.0.1:8099/test/"+what)!);ask.httpMethod="POST";ask.setValue("x",forHTTPHeaderField:"X-Worker-Key");ask.httpBody=Data("\(seconds)".utf8)
         let over=expectation(description:"hold");URLSession.shared.dataTask(with:ask) {_,_,_ in over.fulfill()}.resume();wait(for:[over],timeout:20)
     }
     func server(_ words:String,_ times:Int?=nil,wait:Double=5) {
@@ -426,9 +427,16 @@ final class TouchCheck:XCTestCase {
         tap("Done",wait:5);Thread.sleep(forTimeInterval:1);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("Original from PS5, 3 saves",wait:15);has("Backed Up",wait:3);shot("o7-there",after:1);tap("Close",wait:5)
         tap("Games",wait:6);tap("Get Saves",wait:6);has("Your backups on GarlicSaves",wait:5);shot("o8-menu",after:0.7);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);hasNot("CUSA");shot("o9-tree",after:1.5)
         hold(2);tapWide("Import");has("Importing from Cloud",wait:15);shot("p1-coming",after:2);has("Imported from Cloud",wait:60);shot("p2-came",after:1);tap("Show the Game",wait:5);has("PPSA12345",wait:10);shot("p3-game",after:2)
+        // The newest date is open, and the older one opens with a tap.
+        let old=NSPredicate(format:"label BEGINSWITH 'Today' AND label CONTAINS '3 saves' AND NOT label CONTAINS 'Cloud'")
+        func rows()->Int {flat().filter{$0.label.hasPrefix("playline") || $0.label.contains("Encrypted")}.count}
+        let before=rows();if let date=flat().first(where:{old.evaluate(with:["label":$0.label]) && $0.frame.real && $0.frame.height<90}) {
+            press(at:CGPoint(x:date.frame.midX,y:date.frame.midY));Thread.sleep(forTimeInterval:1);let after=rows();note(after>before ? "ok the date opened, \(before) and \(after)" : "WRONG date \(before) and \(after)");shot("p3-open",after:1)
+        } else {note("NO CLOSED DATE \(flat().filter{$0.label.hasPrefix("Today")}.map(\.label))")}
+        tap("Select",wait:6);shot("p3-select",after:1);tap("Done",wait:5)
         note(files("Downloads").filter{$0.contains("sdimg_playline0")}.count==2 ? "ok two versions" : "WRONG \(files("Downloads"))")
         tap("Games",wait:6);tap("Get Saves",wait:6);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);_=starts("God of War",wait:5);shot("p4-other",after:1);tapWide("Import")
-        has("another PSN account",wait:30);shot("p5-refused",after:1);server("bytes=0-");tap("Close",wait:5)
+        has("Imported from Cloud",wait:60);tap("Close",wait:5);Thread.sleep(forTimeInterval:1);shot("p5-other",after:1)
         tap("Get Saves",wait:6);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);tapWide("Delete");two("Delete This Cloud Backup?","Delete","p6-delete");has("1 backup, ",wait:10);server("cloud delete",2);shot("p7-less",after:1)
         note(temporary().isEmpty ? "ok no temporary files" : "LEFT \(temporary())");note(jobs("WRONG")==0 ? "ok nothing wrong on the server" : "WRONG on the server")
     }
@@ -798,6 +806,49 @@ final class TouchCheck:XCTestCase {
         launch("connected");has("Your PS5 is still connected",wait:90);shot("j4-bar",after:3)
         launch("connected",["-narrow"]);has("Your PS5 is still connected",wait:90);shot("j5-narrow",after:3)
         launch("work");has("Decrypting 4 Saves",wait:90);tap("Details",wait:6);shot("j6-several",after:2)
+    }
+
+    /// What happened with the PS5, in the same words and rows as everywhere else.
+    func testStory() {
+        launch("connecting");has("Waiting for your PS5 to agree",wait:90);tap("Details",wait:6);shot("st1-connecting",after:2);for one in ["Checked GarlicSaves","4 jobs waiting","Secure connection ready","Copy Log"] {has(one,wait:3)};hasNot("[PS5]")
+        launch("copying");has("Importing Your Saves",wait:90);tap("Details",wait:6);shot("st2-copying",after:2);for one in ["Your PS5 agreed","List of saves received","14 games","Importing Kingdom Come"] {has(one,wait:3)}
+        launch("steps");has("Continue on Your PS5",wait:90);bringDetails();shot("st3-steps",after:1)
+        launch("getproblem");has("Import from PS5",wait:90);tap("Details",wait:6);shot("st4-problem",after:2)
+        launch("connectedwork");has("Decrypting Your Save",wait:90);tap("Details",wait:6);shot("st5-decrypting",after:2);has("Uploaded to GarlicSaves",wait:4)
+    }
+    func bringDetails() {app.swipeUp();Thread.sleep(forTimeInterval:1);tap("Details",wait:6);app.swipeUp();Thread.sleep(forTimeInterval:1)}
+    /// A backup of somebody else comes in and is signed for the user of the PS5 on its way there.
+    func foreign(_ shots:String,region:Bool=false) {
+        launch("covers",["-chain"])
+        tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
+        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
+        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
+        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3);leavePS5();has("Saves Imported",wait:60);tap("Later",wait:10);Thread.sleep(forTimeInterval:1)
+        tap("Get Saves",wait:8);_=starts("Import from Cloud",wait:8);if region {tap("Close",wait:5);tell(0,"region");tap("Get Saves",wait:8);_=starts("Import from Cloud",wait:8);has("2 backups",wait:60);row("PPSA12346")} else {has("1 backup",wait:60)};shot(shots+"-cloud");hold(0.4);tapWide("Import");has("Imported from Cloud",wait:60);tap("Show the Game",wait:5);has("From another account",wait:10);shot(shots,after:2)
+    }
+    /// From "Upload to PS5" until the PS5 has it.
+    func sendForeign(_ shots:String,_ words:String) {
+        has("signed for ",wait:8);has("take",wait:3);has("the place of your own saves",wait:3);has("Account",wait:3);shot(shots+"-review",after:1);tapWide("Upload to PS5")
+        has("Preparing Your Saves",wait:20);has(words,wait:20);has("stay unchanged",wait:4);shot(shots+"-preparing",after:1)
+        has("Your Saves Are on Your PS5",wait:260);shot(shots+"-sent",after:1);tap("Done",wait:6);Thread.sleep(forTimeInterval:2);shot(shots+"-after",after:1)
+        heard("log Work: Deleted",wait:5);note(jobs("WRONG")==0 ? "ok nothing wrong on the server" : "WRONG on the server");note(temporary().isEmpty ? "ok no temporary files" : "LEFT \(temporary())")
+    }
+    func testForeign() {
+        foreign("u1-game");_=starts("Manage",wait:8);tap("Upload to PS5",wait:6);sendForeign("u2","Re-signing for");server("  resign",1);note(files("Encrypted").isEmpty ? "ok nothing left in Files" : "LEFT \(files("Encrypted"))")
+        has("Uploaded to PS5",wait:2)
+    }
+    /// The PS5 has the game from another region.
+    func testForeignRegion() {
+        foreign("w1-game",region:true);_=starts("Manage",wait:8);tap("Upload to PS5",wait:6);has("another version of the game",wait:8);has("PPSA12345",wait:3);sendForeign("w2","crypting");server("  encrypt PPSA12345",1);has("Uploaded to PS5",wait:2)
+    }
+    func testForeignEdits() {
+        foreign("v1-game");tap("Decrypt",wait:8);allow();has("Decrypt finished",wait:90);Thread.sleep(forTimeInterval:2)
+        guard let root=documents()?.appendingPathComponent("Decrypted"),let name=files("Decrypted").first(where:{$0.contains("sdimg_gow1") && $0.hasSuffix("slot.bin")}),var bytes=try? Data(contentsOf:root.appendingPathComponent(name)) else{note("NO SAVE to change \(files("Decrypted"))");return}
+        bytes[bytes.count-3]=0x51;try? bytes.write(to:root.appendingPathComponent(name));leave();has("Edited",wait:15);shot("v2-edited",after:1)
+        tap("Upload to PS5",wait:10);Thread.sleep(forTimeInterval:2);sendForeign("v3","Encrypting for");hasNot("Edited,");shot("v4-state",after:1)
+        // Another edit has to be made ready again.
+        bytes[bytes.count-4]=0x52;try? bytes.write(to:root.appendingPathComponent(name));leave();has("Edited",wait:15);tap("Upload to PS5",wait:10);has("signed for ",wait:8);shot("v5-again",after:1)
     }
 
     /// Every step of putting a shared save in place of one's own.

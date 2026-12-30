@@ -212,6 +212,6 @@ wr(p, s)
 
 # What the cloud and the windows do is told in the notes.
 p = '/App/Model/ModelLog.swift'; s = rd(p)
-wr(p, sub(s, '        logLines.append(line)\n', '        logLines.append(line)\n        if UICheckSeed.active, topic == "Cloud" || problem { Chain.note("log \\(topic): \\(words)") }\n'))
+wr(p, sub(s, '        logLines.append(line)\n', '        logLines.append(line)\n        if UICheckSeed.active, topic == "Cloud" || topic == "Work" || problem { Chain.note("log \\(topic): \\(words)") }\n'))
 p = '/App/AppShell.swift'; s = rd(p)
 wr(p, sub(s, '            .onChange(of: model.finishedWork) { _, work in\n', '            .onChange(of: window?.id) { _, id in if UICheckSeed.active { Chain.note("window \\(id ?? "none")") } }\n            .onChange(of: model.finishedWork) { _, work in\n'))
