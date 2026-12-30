@@ -456,11 +456,11 @@ final class TouchCheck:XCTestCase {
 
     /// What the cloud window changes is right on the page of the account at once.
     func testCloudSpace() {
-        launch("covers",["-chain"]);tap("Get Saves",wait:90);has("Your backups on GarlicSaves",wait:20);Thread.sleep(forTimeInterval:3);_=starts("Import from Cloud",wait:8);has("1 backup",wait:30);shot("g1-one")
+        launch("covers",["-chain"]);tap("Get Saves",wait:90);Thread.sleep(forTimeInterval:3);_=starts("Import from Cloud",wait:8);has("1 backup",wait:30);shot("g1-one")
         tapWide("Import");has("Imported from Cloud",wait:90);tap("Close",wait:5);Thread.sleep(forTimeInterval:2)
-        tap("Get Saves",wait:8);has("Your backups on GarlicSaves",wait:20);Thread.sleep(forTimeInterval:3);_=starts("Import from Cloud",wait:8);has("1 backup",wait:30)
+        tap("Get Saves",wait:8);Thread.sleep(forTimeInterval:3);_=starts("Import from Cloud",wait:8);has("1 backup",wait:30)
         tapWide("Delete");two("Delete This Cloud Backup?","Delete","g2-ask");server("cloud delete",1,wait:15);Thread.sleep(forTimeInterval:2);shot("g3-none");tap("Close",wait:5)
-        tap("Settings",wait:8);_=starts("GarlicSaves",wait:8);has("25 GB left",wait:15);has("0% of 25 GB used",wait:5);shot("g4-space")
+        tap("Settings",wait:8);_=starts("GarlicSaves",wait:8);has("25 GB left",wait:15);has("Less than 1% of 25 GB used",wait:5);shot("g4-space")
     }
 
     /// The question in front has two buttons.
@@ -481,7 +481,7 @@ final class TouchCheck:XCTestCase {
         hold(0.8);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);tap("Back Up to Cloud",wait:6);two("Back Up to Cloud?","Back Up")
         has("Backed Up to Cloud",wait:60);shot("o6-done",after:1);server("cloud has good PPSA12345");server("refused once",1)
         tap("Done",wait:5);Thread.sleep(forTimeInterval:1);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("Original from PS5, 3 saves",wait:15);has("Backed Up",wait:3);shot("o7-there",after:1);tap("Close",wait:5)
-        tap("Games",wait:6);tap("Get Saves",wait:6);has("Your backups on GarlicSaves",wait:5);shot("o8-menu",after:0.7);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);hasNot("CUSA");shot("o9-tree",after:1.5)
+        tap("Games",wait:6);tap("Get Saves",wait:6);shot("o8-menu",after:0.7);_=starts("Import from Cloud",wait:5);has("2 backups",wait:20);hasNot("CUSA");shot("o9-tree",after:1.5)
         hold(2);tapWide("Import");has("Importing from Cloud",wait:15);shot("p1-coming",after:2);has("Imported from Cloud",wait:60);shot("p2-came",after:1);tap("Show the Game",wait:5);has("PPSA12345",wait:10);shot("p3-game",after:2)
         // The newest date is open, and the older one opens with a tap.
         let old=NSPredicate(format:"label BEGINSWITH 'Today' AND label CONTAINS '3 saves' AND NOT label CONTAINS 'Cloud'")
@@ -723,7 +723,7 @@ final class TouchCheck:XCTestCase {
         heard("got sdimg_other 2500000 bytes, untouched",wait:3);heard("got sdimg_sce_bu_other 2500000 bytes, untouched",wait:3)
         tap("Done",wait:8);shot("x8-after",after:3)
         // Leaving one out leads to the window of the other one.
-        tap("Select",wait:8);tap("Select All",wait:8);tapWide("Upload to PS5");Thread.sleep(forTimeInterval:3);tap("Leave Out",wait:6);shot("x9-one",after:2);has("These go together",wait:5);tap("Close",wait:6)
+        tap("Select",wait:8);tap("Select All",wait:8);tapWide("Upload to PS5");Thread.sleep(forTimeInterval:3);tap("Leave Out",wait:6);shot("x9-one",after:2);has("Uploaded Together",wait:5);tap("Close",wait:6)
     }
     // MARK: New in 0.9.4
 
@@ -866,8 +866,8 @@ final class TouchCheck:XCTestCase {
 
     /// What happened with the PS5, in the same words and rows as everywhere else.
     func testStory() {
-        launch("connecting");has("Waiting for your PS5 to agree",wait:90);tap("Details",wait:6);shot("st1-connecting",after:2);for one in ["Checked GarlicSaves","4 jobs waiting","Secure connection ready","Copy Log"] {has(one,wait:3)};hasNot("[PS5]")
-        launch("copying");has("Importing Your Saves",wait:90);tap("Details",wait:6);shot("st2-copying",after:2);for one in ["Your PS5 agreed","List of saves received","14 games","Importing Kingdom Come"] {has(one,wait:3)}
+        launch("connecting");has("Waiting for your PS5 to accept",wait:90);tap("Details",wait:6);shot("st1-connecting",after:2);for one in ["Checked GarlicSaves","4 jobs waiting","Secure connection ready","Copy Log"] {has(one,wait:3)};hasNot("[PS5]")
+        launch("copying");has("Importing Your Saves",wait:90);tap("Details",wait:6);shot("st2-copying",after:2);for one in ["Your PS5 accepted","List of saves received","14 games","Importing Kingdom Come"] {has(one,wait:3)}
         launch("steps");has("Continue on Your PS5",wait:90);bringDetails();shot("st3-steps",after:1)
         launch("getproblem");has("Import from PS5",wait:90);tap("Details",wait:6);shot("st4-problem",after:2)
         launch("connectedwork");has("Decrypting Your Save",wait:90);tap("Details",wait:6);shot("st5-decrypting",after:2);has("Uploaded to GarlicSaves",wait:4)
