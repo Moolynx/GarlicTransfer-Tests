@@ -1,0 +1,738 @@
+diff --git a/App/AppShell.swift b/App/AppShell.swift
+index b2b8c24..97c9256 100644
+--- a/App/AppShell.swift
++++ b/App/AppShell.swift
+@@ -2,6 +2,7 @@ import SwiftUI
+ import GarlicCore
+ 
+ @main struct GarlicTransferApp: App {
++    @UIApplicationDelegateAdaptor(UICheckDelegate.self) private var uiCheckDelegate
+     @StateObject private var model = Model()
+ 
+     var body: some Scene {
+@@ -381,6 +382,90 @@ private enum AppWindow: Identifiable {
+         }, set: { if $0 == nil { model.importQuestion = nil } })
+     }
+ 
++    private func prepareUICheck() async {
++        guard UICheckSeed.active else { return }
++        let kcd = "PPSA21705", screen = UICheckSeed.screen
++        if screen == "start" { try? await Task.sleep(nanoseconds: 1_500_000_000); if ProcessInfo.processInfo.arguments.contains("-uiGet") { open(.get) }; return }
++        if Chain.on {
++            model.selectedConsole = Chain.console
++            if screen == "import" {
++                var bytes = Data(count: 1_048_576); bytes[0] = 2; bytes.replaceSubrange(0x800..<0x808, with: Data("pfsSKKey".utf8))
++                let file = FileManager.default.temporaryDirectory.appendingPathComponent("sdimg_playline7"); try? bytes.write(to: file)
++                try? await Task.sleep(nanoseconds: 3_000_000_000); model.importPicked([file])
++            }
++            return
++        }
++        model.selectedConsole = UICheckSeed.console
++        let onGame = ["game", "connected", "connectedwork", "trouble", "restore", "restoreplain", "gameold", "problem", "send", "sendnow", "sendold", "getting", "work", "worked", "failed", "paused", "steps", "sending", "sent", "stepsmany", "sendingmany", "region", "delete", "facts", "editor", "encrypt", "finished"]
++        let settings: [String: SettingsPage] = ["settings": .appearance, "garlic": .garlicSaves, "accounts": .accounts, "console": .console, "storage": .storage, "oldcopies": .storage, "about": .about, "background": .background]
++        let deep: [String: SettingsPage] = ["custom": .customTheme, "credits": .credits, "legal": .legal, "privacy": .document(.privacy), "terms": .document(.terms), "findid": .findAccountID]
++        if onGame.contains(screen) { page = .game(kcd) }
++        if screen == "community" { page = .community }
++        model.knownGames[UICheckSeed.console.host] = [kcd, "PPSA21564", "PPSA14251"]
++        if model.consoleUsers.isEmpty { model.consoleUsers = [PS5User(id: "0x1a2b3c4d", name: "Player One", uuid: nil, account: "81985529216486895")!] }
++        if ProcessInfo.processInfo.arguments.contains("-twoUsers") { model.consoleUsers.append(PS5User(id: "0x2b3c4d5e", name: "Guest", uuid: nil, account: "1311768467463790320")!) }
++        if screen == "activity" { open(.activity) }
++        if screen == "logpage" { page = .log }
++        if screen == "exporting" || screen == "importing" {
++            let out = screen == "exporting"
++            model.localJob.begin(LocalJob(kind: out ? .exporting : .importing, name: out ? "Kingdom Come: Deliverance II" : "KCD2 saves.zip", about: out ? "4 saves, 2 GB" : "1.4 GB", game: out ? kcd : nil,
++                rows: out ? [.init(id: 0, title: "Kuttenberg, main quest", bytes: 522_190_848), .init(id: 1, title: "Before Trosky", bytes: 531_628_032), .init(id: 2, title: "Playline 2", bytes: 525_336_576), .init(id: 3, title: "Playline 3", bytes: 536_870_912)]
++                    : [.init(id: 0, title: "Copying from Files", bytes: 1_503_238_553), .init(id: 1, title: "Unpacking"), .init(id: 2, title: "Checking the saves")]))
++            let meter = model.localJob.meter(); _ = meter(out ? 1_260_000_000 : 850_000_000)
++        }
++        if let next = settings[screen] { openSettings(next) }
++        if let next = deep[screen] { openSettings(next.home); settingsPath = next.path }
++        if ProcessInfo.processInfo.arguments.contains("-otherFolder") { GameRegions.shared.learn([kcd: "PPSA20539"]) }
++        await UICheckSeed.edit(model)
++        Chain.note("symbols missing: \(EditorIcon.missing)")
++        let saves = model.librarySaves()
++        func edited() -> SaveEntry? { model.gameEntries().first { $0.id == kcd }?.tops.first { $0.edited != nil } }
++        func pause() async { try? await Task.sleep(nanoseconds: 900_000_000) }
++        switch screen {
++        case "problem": model.uiCheckProblem()
++        case "finished": model.finishedWork = FinishedWork(operation: .decrypt, saves: Set(saves.filter { $0.kind == .decrypted && $0.gameID == kcd }.map(\.id).prefix(1)))
++        case "send": send(SendChoice(kcd))
++        case "sendmany": var many = SendChoice(); many.games = [kcd, "PPSA14251"]; send(many)
++        case "setup": open(.setup)
++        case "select", "selectlist": NotificationCenter.default.post(name: .init("uiSelect"), object: nil)
++        case "sendnow", "sendold":
++            if let game = model.gameEntries().first(where: { $0.id == kcd }), let version = (screen == "sendnow" ? game.current.last : game.earlier.first) { send(SendChoice(version)) }
++        case "work", "getting":
++            model.uiCheckWork()
++            if screen == "work" { open(.work) } else { if let version = model.gameEntries().first(where: { $0.id == kcd })?.current.last { send(SendChoice(version)) } }
++        case "worked", "failed":
++            model.workRun = WorkRun(operation: .decrypt, items: model.line.batch(.decrypt).map(\.id)); open(.work)
++        case "steps", "sending", "sent", "stepsmany", "sendingmany":
++            choice = SendChoice(kcd); lastKind = .send; model.uiCheckTransfer(screen); open(.send)
++        case "waitbar", "bar": lastKind = screen == "bar" ? .get : .send; model.uiCheckTransfer(screen)
++        case "connecting", "power", "pick", "pickcovers", "pickmore", "copying", "closing", "arrived", "getproblem", "connect":
++            lastKind = .get; model.uiCheckTransfer(screen); open(.get)
++        case "dashboard": await pause(); dashboard = true
++        case "connected", "connectedwork":
++            lastKind = .get; model.uiCheckTransfer("pickmore")
++            if screen == "connectedwork" { model.uiCheckWork(coming: true); await pause(); open(.work) }
++        case "trouble": model.uiCheckTrouble(); open(.work)
++        case "accounts": model.uiCheckGames()
++        case "restore", "restoreplain":
++            if screen == "restore", let version = model.gameEntries().first(where: { $0.id == kcd })?.versions.first(where: { $0.entries.contains { $0.edited != nil } }) {
++                model.backUpNow(version) { _ in }
++                while model.busy { await pause() }
++            }
++            open(.backups(kcd))
++        case "region": open(.region(nil))
++        case "delete": if let entry = edited() { question = model.question(deleting: entry) }
++        case "facts": if let entry = edited() { open(.facts(entry)) }
++        case "editor": if let save = saves.first(where: { $0.kind == .decrypted && $0.slot == "sdimg_playline0" }) { editing = EditorRequest(game: kcd, copy: save.id, path: "playline0.whs") }
++        case "encrypt": open(.account(HandoffDraft(operation: .encrypt, scopedIDs: Set(saves.filter { $0.kind == .decrypted && $0.slot.contains("playline") }.map(\.id)), thenUpload: true)))
++        case "resign": resign()
++        case "communitysave":
++            page = .community
++            community.open(kcd, model: model); await pause()
++            if let first = community.saves.first { community.chosen = first }
++        default: break
++        }
++    }
++
+     // MARK: Body
+ 
+     private var pages: some View {
+@@ -392,14 +477,15 @@ private enum AppWindow: Identifiable {
+                 ShareWindow(file: request.file) { done in model.finishExport(request, done: done) }.presentationDetents([.medium, .large]).ignoresSafeArea()
+             }
+             .asks(importQuestion, look)
+-            .fullScreenCover(item: $editing, onDismiss: closed) { request in EditorPage(model: model, library: library, store: editors, request: request, look: look) { editing = nil } }
++            .fullScreenCover(item: $editing, onDismiss: closed) { request in EditorPage(model: model, library: library, store: editors, request: request, look: look) { editing = nil }.frame(maxWidth: ProcessInfo.processInfo.arguments.contains("-narrow") ? 375 : .infinity) }
+             .asks(Binding(get: { model.fileNotice.map { .notice($0.title, $0.message, id: $0.id) } }, set: { if $0 == nil { model.fileNotice = nil } }), look)
+     }
+     var body: some View {
+         // Kept apart, or the compiler gives up on one long expression.
+-        AnyView(pages)
++        AnyView(pages.frame(maxWidth: ProcessInfo.processInfo.arguments.contains("-narrow") ? 375 : .infinity).task { await prepareUICheck() })
+             .background { Color.clear.sheet(item: $window, onDismiss: { shown = false; closed() }) { window in view(of: window).tint(look.accent).modifier(AskRoom(look: look)).onAppear { shown = true } } }
+             .tint(look.accent)
++            .onChange(of: window?.id) { _, id in if UICheckSeed.active { Chain.note("window \(id ?? "none")") } }
+             .onChange(of: model.finishedWork) { _, work in
+                 if let work, work.operation == .decrypt { opened(work) }
+                 guard let work, work.operation == .encrypt else { return }
+diff --git a/App/CommunityPage.swift b/App/CommunityPage.swift
+index 3371a24..9929694 100644
+--- a/App/CommunityPage.swift
++++ b/App/CommunityPage.swift
+@@ -147,7 +147,7 @@ extension Model {
+             while let self,!self.waiting.isEmpty,!Task.isCancelled {
+                 let next=self.waiting.removeFirst()
+                 self.asking=next
+-                do {self.keep(try await model.garlic.communitySaves(title:next,firstPageOnly:true).count,for:next)} catch {
++                do {self.keep(try await (UICheckSeed.pretends ? UICheckSeed.shared(next) : model.garlic.communitySaves(title:next,firstPageOnly:true)).count,for:next)} catch {
+                     // One failed look must not hide a game. Stop asking for now.
+                     self.waiting=[]
+                     if self.problem==nil,self.game==nil {self.problem=error.localizedDescription}
+@@ -181,7 +181,7 @@ extension Model {
+         loading=true
+         task=Task { [weak self] in
+             do {
+-                let list=try await model.garlic.communitySaves(title:value)
++                let list=try await UICheckSeed.pretends ? UICheckSeed.shared(value) : model.garlic.communitySaves(title:value)
+                 guard !Task.isCancelled,let self,self.game==value else{return}
+                 self.lists[value]=list;self.saves=list;self.keep(list.count,for:value)
+                 self.loading=false
+@@ -212,7 +212,7 @@ extension Model {
+         sizing=Task { [weak self] in
+             for save in new {
+                 // Without an answer nothing stands there. Asking again and again would not help.
+-                guard !Task.isCancelled,let bytes=try? await model.garlic.communitySaveSize(save) else{return}
++                guard !Task.isCancelled,let bytes=try? await (UICheckSeed.pretends ? UICheckSeed.sizes[save.id] : model.garlic.communitySaveSize(save)) else{return}
+                 self?.know(bytes,save)
+             }
+         }
+@@ -240,14 +240,14 @@ extension Model {
+                 guard let place=try self?.makeFolder() else{return}
+                 folder=place
+                 let zip=place.appendingPathComponent("shared.zip"),files=place.appendingPathComponent("files",isDirectory:true)
+-                try await model.garlic.downloadCommunitySave(save,to:zip) {done,total in
++                if UICheckSeed.pretends {try await UICheckSeed.slowly {self?.arrived=$0};try UICheckSeed.sharedZIP(zip,save.titleID)} else {try await model.garlic.downloadCommunitySave(save,to:zip) {done,total in
+                     await MainActor.run {
+                         guard let self,self.arrived != nil else{return}
+                         self.speed.add(bytes:done,at:ProcessInfo.processInfo.systemUptime)
+                         self.arrived=done
+                         if total>0 {self.know(total,save)}
+                     }
+-                }
++                }}
+                 let slots=try await aside(.userInitiated) {()throws->[SharedSlot] in
+                     let slots=try SharedSaves.unpack(zip,game:game,to:files)
+                     try? FileManager.default.removeItem(at:zip)
+diff --git a/App/Editors/EditorEngine.swift b/App/Editors/EditorEngine.swift
+index 28ea2f4..2990cb5 100644
+--- a/App/Editors/EditorEngine.swift
++++ b/App/Editors/EditorEngine.swift
+@@ -128,6 +128,12 @@ struct EditorTrouble: LocalizedError {
+         self.web = web
+         self.server = server
+         life += 1
++        if UICheckSeed.active { let now = life; Chain.note("engine started, \(now)"); Task { [weak self] in
++            while let self, self.life == now, self.web != nil {
++                if FileManager.default.fileExists(atPath: "/tmp/shots/stop-engine") { try? FileManager.default.removeItem(atPath: "/tmp/shots/stop-engine"); self.stop(); Chain.note("engine stopped") }
++                try? await Task.sleep(nanoseconds: 300_000_000)
++            }
++        } }
+         guard let page = URL(string: EditorFileServer.address("index.html")) else { return }
+         try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
+             waiting = next
+diff --git a/App/FakePS5.swift b/App/FakePS5.swift
+new file mode 100644
+index 0000000..6ed0b24
+--- /dev/null
++++ b/App/FakePS5.swift
+@@ -0,0 +1,246 @@
++import Foundation
++#if canImport(CryptoKit)
++import CryptoKit
++#else
++import Crypto
++#endif
++@testable import GarlicCore
++
++// Plays the PS5 in tests, on this very computer. Modelled on the fake console in
++// the tests of GarlicTransfer's Android core.
++
++enum Fake {
++    static let home: UInt32 = 0x7F00_0001
++    static let route = LinkRoute(interface: "lo", local: home, mask: 0xFF00_0000)
++    static let console = LinkConsole(address: home, name: "PS5-123", hostID: "5c843cc6d727", firmware: "13600007")
++    static let user = Data((0..<32).map { UInt8($0) })
++
++    /// Both sides make the same keys from what they sent each other.
++    static func keys(_ caller: Data, _ listener: Data) throws -> LinkKeys {
++        let one = Data(SHA256.hash(data: caller + listener)), two = Data(SHA256.hash(data: listener + caller))
++        return try LinkKeys(callerKey: one.slice(0, 16), callerNonce: one.slice(16, 4), listenerKey: two.slice(0, 16), listenerNonce: two.slice(16, 4))
++    }
++
++    static let source: LinkKeySource = { try keys($0, $1) }
++
++    static func folder() throws -> URL {
++        let url = FileManager.default.temporaryDirectory.appendingPathComponent("link-\(UUID().uuidString)", isDirectory: true)
++        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
++        return url
++    }
++
++    static func bytes(_ count: Int, seed: UInt8 = 7) -> Data {
++        var value = UInt32(seed) &+ 1
++        return Data((0..<count).map { _ in
++            value = value &* 1_664_525 &+ 1_013_904_223
++            return UInt8(truncatingIfNeeded: value >> 16)
++        })
++    }
++
++    static func record(_ entry: UInt32, _ path: String, _ size: Int) -> Data {
++        var bytes = LinkFileRecord.end(of: entry)
++        bytes[274] = 0
++        bytes.place(Data(little: UInt64(size)), at: 32)
++        bytes.place(Data(little: UInt64(size)), at: 240)
++        bytes.place(Data(path.utf8), at: 276)
++        return bytes
++    }
++
++    static let list = Data("SQLite format 3\0".utf8) + bytes(5_000_000)
++}
++
++/// Collects what the transfer says.
++final class Heard: @unchecked Sendable {
++    private let lock = NSLock()
++    private var items: [LinkNews] = []
++    var all: [LinkNews] { lock.lock(); defer { lock.unlock() }; return items }
++    lazy var reporter: LinkReporter = { [unowned self] news in
++        self.lock.lock()
++        self.items.append(news)
++        self.lock.unlock()
++    }
++    func heard(_ text: String) -> Bool { all.contains { if case .step(let step) = $0 { return step.contains(text) } else { return false } } }
++}
++
++/// The PS5 as the one that is asked: it listens for commands and hands out saves.
++final class FakeSender: @unchecked Sendable {
++    let stop = LinkStop()
++    let commandDoor: LinkSocket
++    let dataDoor: LinkSocket
++    var ports = LinkPorts()
++    var files: [(path: String, bytes: Data)] = []
++    var list = Fake.list
++    var refusal: UInt32?
++    /// Connections that end at the greeting before one works, as on a PS5 that is still switching over.
++    var falseStarts = 0
++    /// Hangs up in the middle of the first file.
++    var breaksOff = false
++    private(set) var approval = Data()
++    private(set) var finished = false
++    private(set) var asked: [UInt32] = []
++
++    init() throws {
++        commandDoor = try LinkSocket.listener(on: .v4(Fake.home), port: 0, stop: stop)
++        dataDoor = try LinkSocket.listener(on: .v4(Fake.home), port: 0, stop: stop)
++        ports.command = commandDoor.port
++        ports.data = dataDoor.port
++        ports.search = 9
++    }
++
++    private func welcome(_ door: LinkSocket) throws -> LinkChannel {
++        while true {
++            guard let (socket, _) = try LinkSocket.accept([door], LinkWait(10)) else { throw LinkError.timedOut("nobody came") }
++            var wait = LinkWait(10)
++            if falseStarts > 0 {
++                falseStarts -= 1
++                socket.close()
++                continue
++            }
++            let mine = LinkChannel.greeting()
++            try socket.write(mine, &wait)
++            let theirs = try socket.read(64, &wait)
++            let channel = LinkChannel(socket: socket, keys: try Fake.keys(theirs.slice(0, 16), mine.slice(0, 16)), calling: false)
++            XCTAssertEqual(try channel.receive(&wait), Data())
++            return channel
++        }
++    }
++
++    func run() -> Task<Void, Error> {
++        Task { [self] in
++            try await stop.run { [self] in
++                var wait = LinkWait(300)
++                let command = try welcome(commandDoor)
++                let ask = try command.receiveHeader(&wait)
++                XCTAssertEqual(ask.command, 0x91)
++                XCTAssertEqual(ask.version, 0x130)
++                approval = try command.receiveBody(ask.bodySize, limit: 200, &wait)
++                if let refusal {
++                    try command.send(ask.answer(refusal), Data(), &wait)
++                    return
++                }
++                try command.send(ask.answer(33), Data(), &wait)
++                try command.send(ask.answer(0), Data(), &wait)
++                let data = try welcome(dataDoor)
++                try serve(data)
++                do {
++                    let end = try command.receiveHeader(&wait)
++                    XCTAssertEqual(end.command, 0x94)
++                    _ = try command.receiveBody(end.bodySize, limit: 200, &wait)
++                    finished = true
++                } catch LinkError.ended {}
++            }
++        }
++    }
++
++    private func serve(_ data: LinkChannel) throws {
++        while true {
++            var wait = LinkWait(300)
++            let header: LinkHeader
++            do { header = try data.receiveHeader(&wait) } catch LinkError.ended { return }
++            let body = try data.receiveBody(header.bodySize, limit: 1000, &wait)
++            switch header.command {
++            case 0xA0:
++                XCTAssertEqual(body, Data(little: UInt64(11)))
++                for step in 0..<4 { try data.send(header.answer(step < 3 ? 0x23 : 0), Data(), &wait) }
++            case 0xB5:
++                try data.send(header.answer(0), Data(), &wait)
++                try data.send(Data("GUR5".utf8) + body.slice(0, 12) + Data(little: UInt64(3)), &wait)
++                try data.send(Data("AU\0".utf8), &wait)
++            case 0xB2 where body.number(at: 0, as: UInt32.self) == 1:
++                try data.send(header.answer(0, bodySize: list.count), list, &wait)
++            case 0xB2:
++                let entry = body.number(at: 4, as: UInt32.self)!
++                asked.append(entry)
++                try data.send(header.answer(0), Data(), &wait)
++                for file in files where file.path.contains(entry == 45 ? "PPSA99999" : "PPSA12345") {
++                    try data.send(Fake.record(entry, file.path, file.bytes.count), &wait)
++                    var offset = 0
++                    while offset < file.bytes.count {
++                        let size = min(1_500_000, file.bytes.count - offset)
++                        try data.send(file.bytes.slice(offset, size), &wait)
++                        offset += size
++                        if breaksOff {
++                            data.socket.close()
++                            return
++                        }
++                    }
++                }
++                try data.send(LinkFileRecord.end(of: entry), &wait)
++            default: XCTFail("unexpected command \(header.name)")
++            }
++        }
++    }
++}
++
++/// The PS5 as the one that asks: it finds this app and fetches the saves from it.
++final class FakeReceiver: @unchecked Sendable {
++    let stop = LinkStop()
++    let ports: LinkPorts
++    var user = Fake.user
++    init(_ ports: LinkPorts) { self.ports = ports }
++
++    func call(_ port: UInt16) throws -> LinkChannel {
++        let limit = LinkWait(60)
++        while true {
++            do {
++                let socket = try LinkSocket.connect(to: .v4(Fake.home), port: port, from: Fake.home, within: 2, stop: stop)
++                var wait = LinkWait(300)
++                let mine = LinkChannel.greeting()
++                try socket.write(mine, &wait)
++                let theirs = try socket.read(64, &wait)
++                let channel = LinkChannel(socket: socket, keys: try Fake.keys(mine.slice(0, 16), theirs.slice(0, 16)), calling: true)
++                try channel.send(Data(), &wait)
++                return channel
++            } catch LinkError.refused where !limit.over { usleep(20_000) }
++        }
++    }
++
++    func search(_ question: String) throws -> String? {
++        let box = try LinkSocket.mailbox(on: Fake.home, port: 0, stop: stop)
++        defer { box.close() }
++        for _ in 0..<50 {
++            box.post(Data("\(question) * HTTP/1.1\n".utf8), to: .v4(Fake.home), port: ports.search)
++            if let answer = try box.message(LinkWait(0.1)) { return answer.text }
++        }
++        return nil
++    }
++
++    var approval: Data { get throws { try LinkApproval(user: user, console: Fake.console, hardware: 3).bytes } }
++
++    /// The usual start: approve, wait for the "power button", get to know each other.
++    @discardableResult
++    func approve(_ command: LinkChannel) throws -> Data {
++        var wait = LinkWait(300)
++        let number = try command.ask(0x91, approval, &wait)
++        let first = try command.answer(to: 0x91, number, limit: 100, &wait)
++        XCTAssertEqual(first.result, 33)
++        let answer = try command.answer(to: 0x91, number, limit: 100, &wait)
++        XCTAssertEqual(answer.result, 0)
++        return answer.body
++    }
++
++    /// Fetches an entry and gives back the files, by path.
++    func fetch(_ entry: UInt32, kind: UInt32 = 2, over data: LinkChannel, stopAfter: Int = .max) throws -> (files: [String: Data], end: Data) {
++        var wait = LinkWait(300), files: [String: Data] = [:]
++        let number = try data.ask(0xB2, Data(little: kind) + Data(little: entry), &wait)
++        let begin = try data.answer(to: 0xB2, number, limit: 0, &wait)
++        XCTAssertEqual(begin.result, 0)
++        while true {
++            let bytes = try data.receive(&wait), record = try LinkFileRecord(bytes)
++            if record.isEnd { return (files, bytes) }
++            var file = Data()
++            while kind == 2, file.count < Int(record.fileSize) {
++                file.append(try data.receive(&wait))
++                if file.count >= stopAfter { return (files, Data()) }
++            }
++            files[record.path] = file
++        }
++    }
++}
++
++func freePort(datagram: Bool = false) throws -> UInt16 {
++    let stop = LinkStop()
++    let socket = datagram ? try LinkSocket.mailbox(on: Fake.home, port: 0, stop: stop) : try LinkSocket.listener(on: .v4(Fake.home), port: 0, stop: stop)
++    defer { socket.close() }
++    return socket.port
++}
+diff --git a/App/GamesPage.swift b/App/GamesPage.swift
+index 806d978..8ef17d2 100644
+--- a/App/GamesPage.swift
++++ b/App/GamesPage.swift
+@@ -299,6 +299,7 @@ struct GamesPage:View {
+         }
+         .task {await model.forgetRemovedFolders();model.refreshLibrary()}
+         .task {await regions.read()}
++        .onReceive(NotificationCenter.default.publisher(for:.init("uiSelect"))) {_ in picking=true;picked=Set(all.filter{["PPSA21705","PPSA14251"].contains($0.id)}.flatMap(\.tops).map(\.id))}
+         .onChange(of:model.busy) {_,busy in if busy {picked=[]}}
+         .onChange(of:coversOn,initial:true) {_,on in pull.hasCovers=on}
+         .onAppear {pull.refresh={covers in await lookAgain(covers)}}
+diff --git a/App/Looks.swift b/App/Looks.swift
+index 2b1bb3e..3f8249c 100644
+--- a/App/Looks.swift
++++ b/App/Looks.swift
+@@ -118,7 +118,7 @@ struct Looks: Codable, Equatable {
+     }
+ 
+     private static let key = "looks"
+-    static func load() -> Looks { UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Looks.self, from: $0) } ?? Looks() }
++    static func load() -> Looks { if ProcessInfo.processInfo.arguments.contains("-light") { var light = Looks(); light.choose(.light); return light }; return UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(Looks.self, from: $0) } ?? Looks() }
+     func keep() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
+ }
+ 
+diff --git a/App/Model/Model.swift b/App/Model/Model.swift
+index f5db432..2bb416b 100644
+--- a/App/Model/Model.swift
++++ b/App/Model/Model.swift
+@@ -212,6 +212,7 @@ import GarlicCore
+         let saved = SavedSignIn.load()
+         signIn = saved
+         garlic = GarlicSaves(signIn: saved)
++        if UICheckSeed.active { do { try UICheckSeed.write(home, files.urls(for: .documentDirectory, in: .userDomainMask)[0]) } catch { Chain.note("WRONG seed \(error)") } }
+         try? Disk.makeFolder(home)
+         // Nothing in there was ever the only copy.
+         let left = TempFiles.all(home, but: [CloudStore.used(home)].compactMap { $0 }, start: true)
+@@ -223,6 +224,7 @@ import GarlicCore
+         openUsers()
+         downloads = PS5Transfers.downloads(in: downloadsFolder)
+         library.load(from: home)
++        UICheckSeed.animate(workProgress)
+         library.objectWillChange.sink { [weak self] in self?.gamesCache = nil }.store(in: &watching)
+         GameRegions.shared.objectWillChange.sink { [weak self] in self?.gamesCache = nil }.store(in: &watching)
+         NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.watchForPS5() }.store(in: &watching)
+diff --git a/App/Model/ModelConsoles.swift b/App/Model/ModelConsoles.swift
+index c27a6d9..9eef6d7 100644
+--- a/App/Model/ModelConsoles.swift
++++ b/App/Model/ModelConsoles.swift
+@@ -50,7 +50,7 @@ extension Model {
+     // MARK: What the PS5 told
+ 
+     /// An upload needs the PS5's own list. The app gets it with every download.
+-    var knowsPS5: Bool { selectedConsole.map { PS5Memory.exists($0.host, in: ps5Folder) } ?? false }
++    var knowsPS5: Bool { (UICheckSeed.active && !Chain.on) || (selectedConsole.map { PS5Memory.exists($0.host, in: ps5Folder) } ?? false) }
+ 
+     /// The games with saves on the PS5, from the last time it was connected.
+     var gamesOnPS5: [String] { lastHost.flatMap { knownGames[$0] } ?? [] }
+diff --git a/App/Model/ModelLog.swift b/App/Model/ModelLog.swift
+index f7c56dc..2b8ca1e 100644
+--- a/App/Model/ModelLog.swift
++++ b/App/Model/ModelLog.swift
+@@ -24,6 +24,7 @@ extension Model {
+         guard !words.isEmpty, logLines.last.map({ $0.topic != topic || $0.words != words }) ?? true else { return }
+         let line = LogLine(date: Date(), topic: topic, words: words, detail: detail.map(hidingPeople), problem: problem ? true : nil)
+         logLines.append(line)
++        if UICheckSeed.active, topic == "Cloud" || topic == "Work" || problem { Chain.note("log \(topic): \(words)") }
+         if busy, topic != "PS5" {
+             workLines.append(line)
+             if workLines.count > 400 { workLines.removeFirst(100) }
+diff --git a/App/PS5Transfers.swift b/App/PS5Transfers.swift
+index e66f0d1..3570877 100644
+--- a/App/PS5Transfers.swift
++++ b/App/PS5Transfers.swift
+@@ -48,6 +48,7 @@ struct PS5File: Codable, Identifiable, Sendable {
+ /// Looks for PS5s on this network.
+ enum PS5Finder {
+     static func find(only ip: String? = nil, first last: String? = nil, patience: TimeInterval = 3) async throws -> [NearbyPS5] {
++        if UICheckSeed.active { return UICheckSeed.screen == "start" ? [] : [Chain.on ? Chain.console : UICheckSeed.console] }
+         var only: UInt32?
+         if let ip {
+             only = LinkNetwork.parse(ip)
+@@ -181,10 +182,10 @@ enum PS5Transfers {
+         let doors: LinkPorch
+         /// This iPad still has the same address, so the PS5 does not have to be asked once more.
+         /// On its Data Transfer screen it might not even answer.
+-        var stands: Bool { (try? LinkNetwork.route(to: place.console.address)) == place.route }
++        var stands: Bool { Chain.on || (try? LinkNetwork.route(to: place.console.address)) == place.route }
+     }
+     static func openPorch(for console: NearbyPS5) async throws -> Porch {
+-        let place = try await meet(console), doors = LinkPorch(console: place.console, route: place.route, name: uploadName, ports: place.ports)
++        let place = try await Chain.on ? Chain.sending() : meet(console), doors = LinkPorch(console: place.console, route: place.route, name: uploadName, ports: place.ports)
+         do {
+             try Task.checkCancellation()
+             try doors.open()
+@@ -202,7 +203,7 @@ enum PS5Transfers {
+                           report: @escaping Report, progress: @escaping TransferProgress) async throws {
+         let place: Place
+         do {
+-            if let known { place = known } else if let porch, porch.stands { place = porch.place } else { place = try await meet(console) }
++            if let known { place = known } else if let porch, porch.stands { place = porch.place } else if Chain.on { place = try Chain.sending() } else { place = try await meet(console) }
+         } catch {
+             await porch?.doors.shut()
+             throw error
+@@ -231,6 +232,7 @@ enum PS5Transfers {
+ 
+     /// The PS5 must still be the one that was paired, also when its address went to another one.
+     static func meet(_ console: NearbyPS5) async throws -> Place {
++        if Chain.on { return try Chain.getting() }
+         guard let address = LinkNetwork.parse(console.address) else { throw GarlicError.told("Your PS5 was not found on the network.") }
+         let route = try LinkNetwork.route(to: address)
+         guard let found = try await LinkFinder().find(only: address).first else { throw GarlicError.told("Your PS5 does not answer. Check that it is on and on the same network.") }
+diff --git a/App/PS5Windows.swift b/App/PS5Windows.swift
+index 2b34534..10156f6 100644
+--- a/App/PS5Windows.swift
++++ b/App/PS5Windows.swift
+@@ -254,6 +254,7 @@ struct GetWindow: View {
+         .onChange(of: model.downloadEntries.map(\.id), initial: true) { _, ids in entriesChanged(ids) }
+         .onChange(of: model.getPhase, initial: true) { _, phase in if phase == .arrived { tickFirst() } }
+         .modifier(WindowSize(wide: model.getPhase == .choosing))
++        .task { if UICheckSeed.active, !Chain.on { asList = UICheckSeed.screen != "pickcovers"; try? await Task.sleep(nanoseconds: 1_000_000_000); if picked.isEmpty, UICheckSeed.screen != "pick" { picked = [1, 2] } } }
+         .onAppear { model.lookNow() }
+         .task { await model.followNumbers() }
+     }
+diff --git a/App/PullToRefresh.swift b/App/PullToRefresh.swift
+index 5918253..128b6c3 100644
+--- a/App/PullToRefresh.swift
++++ b/App/PullToRefresh.swift
+@@ -5,7 +5,7 @@ import UIKit
+ @MainActor final class PullStore: ObservableObject {
+     enum Stage: Equatable { case idle, pull, saves, covers, working, done(String) }
+ 
+-    @Published private(set) var stage = Stage.idle
++    @Published private(set) var stage = Stage.idle { didSet { if UICheckSeed.active { Chain.note("stage \(stage)") } } }
+     /// How far the page is pulled down.
+     @Published private(set) var gap: CGFloat = 0
+     /// How far the page is scrolled, and where it has to go back to when it opens.
+@@ -22,6 +22,7 @@ import UIKit
+         for _ in 0..<3 {
+             guard let scroll, !isAtTop else { return }
+             let goal = max(-scroll.adjustedContentInset.top, scroll.contentOffset.y - distance())
++            if UICheckSeed.active { Chain.note("list at \(scroll.contentOffset.y), goes to \(goal)") }
+             scroll.contentOffset.y = goal
+             try? await Task.sleep(nanoseconds: 32_000_000)
+             if abs(scroll.contentOffset.y - goal) < 2 { return }
+@@ -50,6 +51,7 @@ import UIKit
+     func released() {
+         guard !busy, stage == .saves || stage == .covers else { return }
+         let covers = stage == .covers
++        if UICheckSeed.active { Chain.note("pulled, covers: \(covers)") }
+         busy = true
+         withAnimation(.snappy) { stage = .working }
+         Task {
+diff --git a/App/RegionWindow.swift b/App/RegionWindow.swift
+index e048608..353d8a6 100644
+--- a/App/RegionWindow.swift
++++ b/App/RegionWindow.swift
+@@ -271,6 +271,6 @@ struct RegionWindow:View {
+         .background(look.raised.ignoresSafeArea()).modifier(WindowSize(wide: true))
+         .onAppear {if gameID.isEmpty,let first=games.first(where:{$0.id==start}) ?? games.first {choose(first)}}
+         .onChange(of:picked) {_,_ in suggestAccount()}
+-        .task {await check.run();pickVersion()}
++        .task {if !UICheckSeed.active {await check.run()};pickVersion()}
+     }
+ }
+diff --git a/App/Resources/PS5Regions.tsv b/App/Resources/PS5Regions.tsv
+index 799b6ee..0d7facf 100644
+--- a/App/Resources/PS5Regions.tsv
++++ b/App/Resources/PS5Regions.tsv
+@@ -17542,3 +17542,6 @@ PPSA40948	10003729	JP	Don't Be Afraid
+ PPSA41016	10017216	JP	ORDER 13
+ PPSA41320	234377	EU	Yooka-Laylee and the Impossible Lair: Definitive Edition
+ PPSA41324	234377	US	Yooka-Laylee and the Impossible Lair: Definitive Edition
++
++PPSA12345	99999999	US	Unknown Game
++PPSA12346	99999999	EU	Unknown Game
+diff --git a/App/Secrets.swift b/App/Secrets.swift
+index 929b345..989f63d 100644
+--- a/App/Secrets.swift
++++ b/App/Secrets.swift
+@@ -33,7 +33,7 @@ struct Secrets {
+ enum SavedSignIn {
+     private static let secrets = Secrets(service: "com.moolynx.garlictransfer.garlicsaves")
+ 
+-    static func load() -> SignIn? { secrets["sign-in"].flatMap { try? JSONDecoder().decode(SignIn.self, from: $0) } }
++    static func load() -> SignIn? { UICheckSeed.active ? (UICheckSeed.screen == "start" ? nil : Chain.signIn) : secrets["sign-in"].flatMap { try? JSONDecoder().decode(SignIn.self, from: $0) } }
+     static func keep(_ signIn: SignIn) throws { try secrets.keep(JSONEncoder().encode(signIn), as: "sign-in") }
+     static func forget() throws { try secrets.forget("sign-in") }
+ }
+@@ -46,7 +46,8 @@ enum Pairings {
+     private static var known: [String: Data] = [:]
+ 
+     static func load(_ host: String) -> Data? {
+-        lock.withLock {
++        if UICheckSeed.active { return UICheckSeed.screen == "start" ? nil : Data((0..<32).map { UInt8($0) }) }
++        return lock.withLock { () -> Data? in
+             let host = host.lowercased()
+             if let secret = known[host] { return secret }
+             guard let secret = secrets[host], secret.count == 32 else { return nil }
+diff --git a/App/UploadWindow.swift b/App/UploadWindow.swift
+index 3691901..f628acd 100644
+--- a/App/UploadWindow.swift
++++ b/App/UploadWindow.swift
+@@ -19,7 +19,7 @@ import GarlicCore
+     /// The game whose versions are listed again after one was picked.
+     @State private var changing: String?
+     /// The button was pressed, and edited saves are being encrypted.
+-    @State private var preparing = false
++    @State private var preparing = UICheckSeed.screen == "getting"
+     /// How often it went on after an interruption.
+     @State private var again = 0
+     @State private var lookingAtPS5 = false
+diff --git a/App/WorkProgressStore.swift b/App/WorkProgressStore.swift
+index d66439c..70eecff 100644
+--- a/App/WorkProgressStore.swift
++++ b/App/WorkProgressStore.swift
+@@ -57,7 +57,7 @@ import GarlicCore
+     private var order:[UUID]=[]
+     private var highest=0.0
+     /// What happened to each job, for Details. It stays after the work is over, until something else begins.
+-    private(set) var traces:[UUID:WorkTrace]=[:]
++    var traces:[UUID:WorkTrace]=[:]
+     private var ticker:Task<Void,Never>?
+ 
+     func begin(_ value:Kind,subject name:String="",total count:Int=1) {
+diff --git a/Sources/GarlicCore/Files/CloudFile.swift b/Sources/GarlicCore/Files/CloudFile.swift
+index 80010b5..f1eeaa4 100644
+--- a/Sources/GarlicCore/Files/CloudFile.swift
++++ b/Sources/GarlicCore/Files/CloudFile.swift
+@@ -12,7 +12,7 @@ public enum CloudFile {
+     /// GarlicSaves takes no more than this.
+     public static let largest: Int64 = 25_000_000_000
+     /// It takes them in parts of this size.
+-    public static let part = 32 * 1024 * 1024
++    public static let part = 4 * 1024 * 1024
+     static let mark = Data("GS1!".utf8)
+     static let longestHead = 1024 * 1024
+ 
+diff --git a/Sources/GarlicCore/Service/GarlicSaves.swift b/Sources/GarlicCore/Service/GarlicSaves.swift
+index 4dfc01e..cb1b0a9 100644
+--- a/Sources/GarlicCore/Service/GarlicSaves.swift
++++ b/Sources/GarlicCore/Service/GarlicSaves.swift
+@@ -10,7 +10,7 @@ public enum Operation: String, Codable, CaseIterable, Sendable { case decrypt, e
+ 
+ /// The connection to garlicsaves.com. What it can do is in the files next to this one.
+ public final class GarlicSaves: @unchecked Sendable {
+-    public static let home = URL(string: "https://garlicsaves.com")!
++    public static let home = URL(string: "http://127.0.0.1:8099")!
+     /// Larger files are not worth a try.
+     public static let largestSave = 11_000_000_000
+ 
+diff --git a/project.yml b/project.yml
+index 1b8da4d..8ce95e0 100644
+--- a/project.yml
++++ b/project.yml
+@@ -32,10 +32,12 @@ targets:
+         GarlicBuildNumber: $(CURRENT_PROJECT_VERSION)
+         LSApplicationCategoryType: public.app-category.utilities
+         UILaunchScreen: {}
++        UIRequiresFullScreen: true
++        NSAppTransportSecurity: {NSAllowsArbitraryLoads: true}
+         # The app's folder shows in the Files app, and its files can be edited there.
+         UIFileSharingEnabled: true
+         LSSupportsOpeningDocumentsInPlace: true
+-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
++        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationLandscapeLeft]
+         UIApplicationSupportsIndirectInputEvents: true
+         NSLocalNetworkUsageDescription: To find your PS5 and copy saves to it and from it.
+         # Work that goes on after somebody leaves the app.
+@@ -54,3 +56,30 @@ targets:
+       GENERATE_INFOPLIST_FILE: NO
+       # The person who installs the app signs it.
+       CODE_SIGNING_ALLOWED: NO
++
++  TouchCheck:
++    type: bundle.ui-testing
++    platform: iOS
++    sources: [{path: TouchCheck, excludes: ['*.py', '*.txt', '*.js']}]
++    dependencies:
++      - target: GarlicTransfer
++    settings:
++      base:
++        TEST_TARGET_NAME: GarlicTransfer
++        PRODUCT_BUNDLE_IDENTIFIER: com.moolynx.garlictransfer.touchcheck
++        GENERATE_INFOPLIST_FILE: YES
++        SWIFT_VERSION: '5.0'
++        TARGETED_DEVICE_FAMILY: '1,2'
++        CODE_SIGN_IDENTITY: '-'
++schemes:
++  GarlicTransfer:
++    build:
++      targets:
++        GarlicTransfer: all
++  TouchCheck:
++    build:
++      targets:
++        GarlicTransfer: all
++        TouchCheck: [test]
++    test:
++      targets: [TouchCheck]

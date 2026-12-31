@@ -1,5 +1,5 @@
 """A made-up GarlicSaves for the screen tests. It knows nothing of the real one but its addresses and answers."""
-import hashlib, io, json, re, struct, sys, threading, time, uuid, zipfile
+import glob, hashlib, io, json, os, re, struct, sys, threading, time, uuid, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 jobs, uploads, lock = {}, {}, threading.Lock()
@@ -32,6 +32,11 @@ def looked(data):
     good = data[:4] == b"GS1!" and hashlib.sha256(data[:-32]).digest() == data[-32:] and 8 + length + sum(f["size"] for f in head["files"]) + 32 == len(data)
     return ("good" if good else "WRONG"), head["title"], head["owner"][:8], [f["name"] for f in head["files"]]
 
+
+EDITORS = {}
+for place in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "*.js")):
+    data = open(place, "rb").read()
+    EDITORS[hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()] = (os.path.basename(place), data)
 
 def log(*words):
     print(time.strftime("%H:%M:%S"), *words, file=LOG, flush=True)
@@ -146,6 +151,17 @@ class Garlic(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        # The folder "Editors", the way GitHub answers.
+        if path == "/editors/contents/Editors":
+            files = [{"name": name, "sha": sha, "size": len(data), "type": "file"} for sha, (name, data) in EDITORS.items()]
+            tag = '"' + "-".join(EDITORS) + '"'
+            log("editors", "unchanged" if self.headers.get("If-None-Match") == tag else "list")
+            if self.headers.get("If-None-Match") == tag: self.send_response(304); self.end_headers(); return
+            body = json.dumps(files).encode(); self.send_response(200); self.send_header("ETag", tag); self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
+        if path.startswith("/editors/git/blobs/"):
+            name, data = EDITORS.get(path.split("/")[-1], (None, None))
+            log("editor", name)
+            return self.give(data, kind="application/octet-stream") if data else self.give({"message": "Not Found"}, 404)
         if path == "/api/v1/stats":
             return self.give({"queued": 4, "workers_online": 9, "timestamp": time.time(), "free_queued": 0 if plan.get("closed") else 3, "free_running": 1, "free_queue_closed": bool(plan.get("closed")), "priority_queued": 1, "priority_running": 2, "online_now": 31, "total_users": 900,
                               "stats": {"done": 90, "failed": 10, "total": 100, "spm": 2.5}, "op_stats": [{"operation": "decrypt", "done": 50, "failed": 5, "total": 55}]})

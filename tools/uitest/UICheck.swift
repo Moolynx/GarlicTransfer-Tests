@@ -56,7 +56,7 @@ import GarlicCore
         switch screen {
         case "connecting","power":
             transferring=true;transferKind = .get;getPhase = .connecting
-            lines(["[GarlicSaves] Checking the queue of GarlicSaves","[GarlicSaves] GarlicSaves has 4 jobs waiting","Connecting to your PS5","[PS5] Asking for session keys","[PS5] GarlicSaves works on the session keys","Waiting for your PS5 to agree"])
+            lines(["[GarlicSaves] Checking the queue of GarlicSaves","[GarlicSaves] GarlicSaves has 4 jobs waiting","Connecting to your PS5","[PS5] Asking for session keys","[PS5] GarlicSaves works on the session keys","Waiting for your PS5 to accept"])
             getStep=1;getWantsPower=screen=="power"
         case "pick","pickcovers","pickmore":
             transferring=true;transferKind = .get;uiCheckGames();getPhase = .choosing
@@ -65,7 +65,7 @@ import GarlicCore
             transferring=true;transferKind = .get;uiCheckGames();getPhase = .copying
             getGames=[GetGame(id:3,titleID:"PPSA14251",size:13*mb,state:.done),GetGame(id:1,titleID:"PPSA21705",size:2019*mb,state:.copying),GetGame(id:2,titleID:"PPSA08664",size:2076*mb)]
             gotBefore=13*mb
-            lines(["Connecting to your PS5","[PS5] Asking for session keys","Waiting for your PS5 to agree","Your PS5 agreed. Opening its saves","Reading the list of saves","[PS5] List of saves: 18432 bytes.","[PS5] Your PS5 has saves of 14 games.","[PS5] Importing PPSA14251, 13.6 MB.","[PS5] Importing PPSA21705, 2.12 GB."])
+            lines(["Connecting to your PS5","[PS5] Asking for session keys","Waiting for your PS5 to accept","Your PS5 accepted. Opening its saves","Reading the list of saves","[PS5] List of saves: 18432 bytes.","[PS5] Your PS5 has saves of 14 games.","[PS5] Importing PPSA14251, 13.6 MB.","[PS5] Importing PPSA21705, 2.12 GB."])
             transferCounter.begin(4108*mb)
             Task {for step in 0..<400 {transferCounter.moved(812*mb+Int64(step)*4*mb);try? await Task.sleep(nanoseconds:500_000_000)}}
         case "closing":transferring=true;transferKind = .get;finishGetting=true;getPhase = .closing

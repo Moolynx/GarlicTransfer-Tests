@@ -90,6 +90,13 @@ import GarlicCore
         for (index,byte) in (ByteValues.bytes("12450",as:.float) ?? []).enumerated() {out[0x622C4+index]=byte}
         return Data(out)
     }
+    /// A save the made-up editor can read.
+    static func quest(_ n:Int)->Data {
+        let name=["Last Rites","Easy Riders","Fortuna","Laboratores","The Jaunt","Wedding Crashers"][min(5,n/62)]
+        var data=Data("EXQJ{\"version\":\(n%50==0 ? 4 : 3),\"n\":\(n),\"quest\":\"\(name)\",\"played\":\(n*170),\"map\":false,\"name\":\"Mira\",\"gold\":\(n*10),\"strength\":12,\"difficulty\":1,\"weapon\":7}".utf8)
+        data.append(Data(repeating:32,count:9000+n*37%900-data.count))
+        return data
+    }
     static func write(_ directory:URL,_ documents:URL)throws {
         let fm=FileManager.default
         if ProcessInfo.processInfo.arguments.contains("-keep") {return}
@@ -141,7 +148,7 @@ import GarlicCore
                 item.state = .done;item.finished=Date().addingTimeInterval(-age)
                 if operation == .decrypt {
                     // The first save has as many files as the ones of the real game, with their dates.
-                    let many=name.hasPrefix("Trosky region, day 12") ? (13...372).filter{$0%30 != 24}.map{(String(format:"autosave%03d.whs",$0),Data(count:9000+$0*37%900))} : []
+                    let many=name.hasPrefix("Trosky region, day 12") ? (13...372).filter{$0%30 != 24}.map{(String(format:"autosave%03d.whs",$0),quest($0))} : []
                     let dates=Dictionary(uniqueKeysWithValues:many.enumerated().map{($1.0,Date(timeIntervalSinceNow:-1500-Double(many.count-$0)*460))})
                     item.output=try result(item.id,many+[("chives.json",Data("{}".utf8)),("sce_sys/param.sfo",sfo(name)),("sce_sys/keystone",Data(count:96)),("playline0.whs",bytes(megabytes*1_000_000)),("slot.json",Data("{}".utf8))],dates:dates)
                     item.owner=account

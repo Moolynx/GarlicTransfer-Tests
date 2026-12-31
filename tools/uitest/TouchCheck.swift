@@ -755,6 +755,176 @@ final class TouchCheck:XCTestCase {
         swipe("Trosky region, day 12",left:true,"b1-saveleft",["Delete"],not:["Backup / Restore"])
         swipe("Kuttenberg, main quest",left:false,"b2-saveright",["Show in Files","Export"])
     }
+    static let editors=["-editorSource","http://127.0.0.1:8099/editors"]
+    /// Several things that should be on screen at once.
+    func all(_ words:[String],wait:Double=3) {for one in words {has(one,wait:wait)}}
+    /// The page of a game: one tree, three dots, swiping, selecting and searching.
+    func testTree() {
+        launch("game",Self.editors);has("Kuttenberg, main quest",wait:120);has("Wedding Crashers, 17 h 34 min",wait:60);Thread.sleep(forTimeInterval:4);shot("a1-tree")
+        all(["This save is encrypted","2 files changed","not on your PS5 yet","Every time you get"])
+        _=starts("Get Saves",wait:6);shot("a2-get",after:1);all(["Pick games and copy","Saves other players shared"]);away()
+        _=starts("Manage",wait:6);shot("a3-manage",after:1);all(["To upload, export or delete several","Such as American to European","Nothing on your PS5 is touched"]);away()
+        _=starts("More for Trosky region, day 12",wait:6);shot("a4-savemenu",after:1);all(["Open in Editor","Show all files in this save","Encrypt and Upload","Name, account and more"])
+        _=starts("Files, Show",wait:5);shot("a5-files",after:3);all(["autosave372.whs","All Saves","Add File"]);tap("More",wait:4);shot("a6-filesmenu",after:1);has("To export or delete several");away();tap("All Saves",wait:5)
+        _=starts("More for Kuttenberg",wait:6);shot("a7-noeditor",after:1);has("Open in Hex Editor");away()
+        _=starts("More for Playline 3",wait:6);shot("a8-locked",after:1);has("To open and edit it");away()
+        _=starts("Playline 3",wait:5);shot("a9-question",after:1);has("Decrypt and Open");tap("Cancel",wait:4)
+        _=starts("More for Today",wait:6);shot("b0-day",after:1);all(["Export All","of this date go together"]);away()
+        swipe("Trosky region, day 12",left:true,"b1-left",["Delete"]);swipe("Kuttenberg, main quest",left:false,"b2-right",["Files","Export"])
+        tap("Export",wait:3)
+        _=starts("Manage",wait:6);_=starts("Select Saves",wait:5);shot("b3-select",after:1.5);has("Tap what you want")
+        if let one=bring("Kuttenberg, main quest") {press(at:CGPoint(x:one.midX,y:one.midY));shot("b4-ticked",after:1);has("1 save",wait:4)}
+        tap("Done",wait:5)
+    }
+    func testSearch() {
+        launch("game",Self.editors);has("Wedding Crashers, 17 h 34 min",wait:150);app.textFields["Search all saves of this game"].firstMatch.tap();keyboard();app.typeText("jaunt");shot("b5-found",after:5);has("The Jaunt",wait:20)
+        app.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:5)+"autosave37");shot("b6-names",after:2);has("autosave371.whs",wait:5)
+    }
+    // MARK: Editor
+
+    /// The box of a number, open or not.
+    func box(_ name:String)->XCUIElementSnapshot? {let screen=app.frame;return flat().first{$0.label==name && abs($0.frame.height-44)<4 && $0.frame.width>90 && screen.contains($0.frame)}}
+    func words(_ name:String)->String {box(name)?.value as? String ?? "?"}
+    func typed(_ name:String)->String {flat().first{$0.elementType == .textField && $0.label==name}?.value as? String ?? "?"}
+    func expect(_ what:String,_ is:String,_ now:String) {note((now == `is` ? "ok " : "WRONG ")+what+" is "+now+(now == `is` ? "" : ", not "+`is`))}
+    /// On a page the minus and the plus are to the left of the box, in a list they are on both sides.
+    @discardableResult func open(box name:String,list:Bool=false)->CGRect? {
+        guard let before=box(name) else{note("NO BOX "+name);return nil}
+        press(at:CGPoint(x:list ? before.frame.midX : before.frame.maxX-28,y:before.frame.midY));Thread.sleep(forTimeInterval:2.5);keyboard2()
+        if let after=box(name) {note("box \(name) was at \(Int(before.frame.midX)),\(Int(before.frame.midY)) wide \(Int(before.frame.width)), is at \(Int(after.frame.midX)),\(Int(after.frame.midY)) wide \(Int(after.frame.width))")
+            let keys=app.keyboards.firstMatch;if keys.exists {note((after.frame.maxY<=keys.frame.minY-12 ? "ok above" : "WRONG behind")+" the keyboard at \(Int(keys.frame.minY))")} else {note("no keyboard on screen")}}
+        return before.frame
+    }
+    func keyboard2() {let go=app.buttons["Continue"].firstMatch;if go.exists,app.keyboards.count>0 {go.tap();note("keyboard explained itself");Thread.sleep(forTimeInterval:1)}}
+    func side(_ up:Bool,_ seconds:Double=0,times:Int=1) {
+        let one=app.buttons[up ? "Increase" : "Decrease"].firstMatch
+        guard one.exists else{note("NO "+(up ? "PLUS" : "MINUS"));return}
+        let place=one.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
+        for _ in 0..<times {if seconds>0 {place.press(forDuration:seconds)} else {place.tap()}}
+        note("\(up ? "plus" : "minus") \(seconds>0 ? "held \(seconds) s" : "\(times) times")")
+    }
+    func undo() {tap("Undo",wait:3);Thread.sleep(forTimeInterval:1)}
+    func editor(_ more:[String]=[]) {launch("game",Self.editors+more);has("Wedding Crashers, 17 h 34 min",wait:150);Thread.sleep(forTimeInterval:3);_=starts("Trosky region, day 12",wait:6);has("Editor 1.3, beta",wait:40)}
+
+    /// Numbers with a minus and a plus, Max All, and one step back and forward.
+    func testNumbers() {
+        editor();_=starts("Hero",wait:4);shot("n1-hero",after:1.5);all(["Money","Attributes","Works in every chapter","Above 3, the game may be unstable","Can end the current quest","Needs a newer version"])
+        let first=words("Gold");note("gold at first "+first)
+        open(box:"Gold");shot("n2-open",after:0.5);app.typeText("4321");shot("n3-typed",after:0.5);expect("typed gold","4321",typed("Gold"))
+        side(true,times:3);expect("gold after plus","4324",typed("Gold"));Thread.sleep(forTimeInterval:1.5)
+        side(true,3);expect("gold held up","999999",typed("Gold"));shot("n4-most");side(false,3);expect("gold held down","0",typed("Gold"));shot("n5-least")
+        side(true,1);let part=typed("Gold");note("gold after a second "+part);side(false,3);away2()
+        open(box:"Strength");expect("gold is left","0",words("Gold"));shot("n6-other",after:0.5)
+        app.typeText("250");away2();has("Outside the limits",wait:5);expect("strength","250",words("Strength"));shot("n7-alarm",after:0.5)
+        undo();shot("n8-undo");note("strength after undo "+words("Strength"));has("Outside",wait:1)
+        for n in 1...5 {undo();note("undo \(n): gold "+words("Gold"))}
+        tap("Redo",wait:3);Thread.sleep(forTimeInterval:1);note("redo: gold "+words("Gold"))
+        tap("Max All, Attributes",wait:4);Thread.sleep(forTimeInterval:1.5);shot("n9-max");expect("strength","30",words("Strength"));expect("agility","30",words("Agility"));expect("speed","3",words("Speed"))
+        undo();note("after undo of max: "+words("Strength")+", "+words("Agility")+", "+words("Speed"))
+        tap("About Attributes",wait:4);shot("p1-help",after:1);has("during the prologue",wait:3);tap("About Hero",wait:4);tap("About Speed",wait:4);shot("p2-helps",after:1)
+        app.swipeUp();Thread.sleep(forTimeInterval:1);shot("p3-lower");open(box:"Play Time, minutes");shot("p4-time",after:0.5);side(true);tap("Undo",wait:3);Thread.sleep(forTimeInterval:1);away2();shot("p5-after")
+    }
+    /// A tap where nothing is.
+    func away2() {press(at:CGPoint(x:app.frame.width*0.31,y:68));Thread.sleep(forTimeInterval:1.5);note(app.keyboards.count==0 ? "ok keyboard closed" : "KEYBOARD STILL THERE")}
+    /// What came with 1.6.0 at the end: labels, the buttons of short lists, the number of gems, and headings that open and close.
+    func testNew() {
+        editor();for one in ["Undo","Redo","Save"] {hasNot(one)};has("Not Tested",wait:3);shot("v1-quick",after:0.5)
+        _=starts("Gear",wait:4);Thread.sleep(forTimeInterval:2);shot("v2-gear");all(["Worn","Max Level","Take it off in the game","In the Bag"]);has("Critical Chance 60, 1 Gem",wait:3);hasNot("Weight 21")
+        open(box:"Level",list:true);shot("v3-open",after:0.5);side(false);expect("level","12",typed("Level"));away2();expect("level","12",words("Level"));all(["Undo","Redo","Save 1 Change"]);shot("v4-changed",after:0.5)
+        tap("Max Level",wait:4);Thread.sleep(forTimeInterval:1.5);expect("max level","13",words("Level"));shot("v5-max")
+        undo();undo();has("Redo",wait:2);hasNot("Save 1 Change");shot("v6-undone",after:0.5)
+        let piece=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, Iron Axe'")).firstMatch;if piece.waitForExistence(timeout:4) {piece.tap()} else {note("NO PIECE")};Thread.sleep(forTimeInterval:1);tap("Item",wait:4);Thread.sleep(forTimeInterval:2);shot("v6b-options");all(["Search","Sort By","Filters","Weapons"])
+        app.textFields["Search"].firstMatch.tap();keyboard2();app.typeText("Silver Bow");Thread.sleep(forTimeInterval:1);_=starts("Silver Bow",wait:4);Thread.sleep(forTimeInterval:1.5);shot("v6c-swapped");note(flat().contains{$0.label=="Silver Bow 3" && $0.elementType == .staticText} ? "ok the title follows" : "WRONG title");expect("level of the other piece","1",words("Level"));tap("Item",wait:4);Thread.sleep(forTimeInterval:2);app.textFields["Search"].firstMatch.tap();app.typeText("Iron Axe 2");Thread.sleep(forTimeInterval:1);_=starts("Iron Axe 2",wait:4);Thread.sleep(forTimeInterval:1.5);expect("level after swapping back","13",words("Level"));hasNot("Save 1 Change");shot("v6d-back");_=starts("Gear",wait:4);Thread.sleep(forTimeInterval:1)
+        _=starts("In the Bag",wait:4);Thread.sleep(forTimeInterval:2);shot("v7-bag");all(["Max Level","Sort By"]);let more=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, '")).firstMatch;if more.waitForExistence(timeout:4) {more.tap()} else {note("NO MORE")};shot("v8-piece",after:1.5);all(["Gem 1","Critical Chance"]);hasNot("Gems")
+        _=starts("Collection",wait:4);Thread.sleep(forTimeInterval:2);shot("v9-closed");all(["Tattoos, 50","God Favours, 10"]);hasNot("Look 1")
+        tap("Hair and Beards, 12",wait:4);Thread.sleep(forTimeInterval:1.5);has("Look 51",wait:3);shot("w1-open");tap("Hair and Beards, 12",wait:4);Thread.sleep(forTimeInterval:1.5);hasNot("Look 51")
+        app.textFields["Search"].firstMatch.tap();keyboard2();app.typeText("Look 88\n");Thread.sleep(forTimeInterval:1.5);has("Look 88",wait:3);shot("w2-found")
+        _=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);shot("w3-hero");open(box:"Speed");app.typeText("5");away2();Thread.sleep(forTimeInterval:1);has("Not Tested",wait:3);shot("w4-untested")
+        _=starts("World",wait:4);shot("w5-world",after:1.5);has("Not Tested",wait:3)
+    }
+    /// Actions, choices, rows and short lists.
+    func testEdit() {
+        editor();shot("c1-open",after:1);has("The tournament has not started",wait:3);hasNot("Undo");hasNot("Redo");hasNot("Save")
+        tap("Apply Ready for Anything",wait:4);Thread.sleep(forTimeInterval:1);tap("Apply Repair Everything",wait:4);has("Repaired",wait:6);shot("c2-quick")
+        app.switches["Show the Whole Map"].firstMatch.tap();has("give away their places",wait:5);tap("Continue",wait:4);Thread.sleep(forTimeInterval:1);undo()
+        _=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1)
+        tap("Difficulty",wait:4);shot("c6-choice",after:1.5);_=starts("Hard",wait:4);Thread.sleep(forTimeInterval:1)
+        let name=app.textFields["Name"].firstMatch;if name.exists {name.tap();Thread.sleep(forTimeInterval:1);keyboard2();app.typeText("x");_=starts("Save 3",wait:3);Thread.sleep(forTimeInterval:2);shot("c7-savetyped");note("save says "+flat().filter{$0.elementType == .button && $0.label.hasPrefix("Save")}.map(\.label).joined(separator:"|"))} else {note("NO NAME")}
+        _=starts("Items",wait:4);Thread.sleep(forTimeInterval:2);shot("d1-items");all(["Carried","Oak Sword 1","Amount","Max All"])
+        if let one=box("Amount") {press(at:CGPoint(x:one.frame.midX,y:one.frame.midY));Thread.sleep(forTimeInterval:1.5);keyboard2();shot("d1b-amount");side(true,2.5);expect("amount","99",typed("Amount"));away2()} else {note("NO AMOUNT")}
+        undo();tap("Add",wait:4);shot("d2-add",after:2);_=starts("Golden Helmet 4",wait:5);has("only after his quest",wait:5);tap("Continue",wait:4);Thread.sleep(forTimeInterval:2);shot("d3-added");has("Golden Helmet 4",wait:3);_=starts("Items",wait:4);Thread.sleep(forTimeInterval:1)
+        tap("More, Oak Sword 1",wait:4);shot("d4-row",after:1.5);all(["Condition","Repair"]);undo();_=starts("Items",wait:4);Thread.sleep(forTimeInterval:1)
+        undo();undo();undo();undo();undo();undo();shot("d4b-undone");tap("Max All",wait:4);Thread.sleep(forTimeInterval:2);shot("d4c-max")
+        tap("Trosky region, day 12",wait:4);has("Save Your Changes?",wait:5);answer("Don't Save");Thread.sleep(forTimeInterval:2);has("Wedding Crashers",wait:5)
+    }
+    /// The rest of the editor: long lists, trees, saving and another file.
+    func testEditMore() {
+        editor();_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1)
+        open(box:"Gold");shot("d00-open",after:0.3);app.typeText("4321");expect("typed gold","4321",typed("Gold"));shot("d01-typed",after:0.3);away2();shot("d02-away",after:0.3);open(box:"Strength");app.typeText("250");away2();expect("gold","4,321",words("Gold"));open(box:"Agility");app.typeText("9");expect("the same key","9",typed("Agility"));app.typeText("5");expect("two keys","95",typed("Agility"));app.typeText(XCUIKeyboardKey.delete.rawValue);app.typeText(XCUIKeyboardKey.delete.rawValue);expect("empty","",typed("Agility"));app.typeText("12");away2();expect("agility","12",words("Agility"));open(box:"Agility");app.typeText(XCUIKeyboardKey.delete.rawValue);expect("one delete","",typed("Agility"));shot("d0-empty");away2();expect("agility again","12",words("Agility"))
+        _=starts("Perks",wait:4);Thread.sleep(forTimeInterval:2);shot("d5-perks");app.switches["Perk 1"].firstMatch.tap();Thread.sleep(forTimeInterval:1.5);shot("d6-perk")
+        _=starts("World",wait:4);shot("d7-world",after:2);all(["Places","The Jaunt"]);if let one=flat().last(where:{$0.label=="By region" && $0.frame.real})?.frame {press(at:CGPoint(x:one.midX,y:one.midY))};Thread.sleep(forTimeInterval:2);shot("d8-tree");_=starts("Region A",wait:4);shot("d9-open",after:1.5)
+        _=starts("World",wait:4);Thread.sleep(forTimeInterval:1);_=starts("The Jaunt",wait:4);Thread.sleep(forTimeInterval:1);_=starts("Steps",wait:4);shot("e2-steps",after:2);has("Step 5",wait:4)
+        _=starts("Save ",wait:4);shot("e3-anyway",after:1.5);has("1 value is outside",wait:4);tap("Save",wait:4);Thread.sleep(forTimeInterval:3);shot("e4-saved");all(["Editor 1.3, beta"])
+        _=starts("Wedding Crashers",wait:4);shot("e5-box",after:3);all(["Newest","Older","Other saves from this date","Laboratores"]);_=starts("The Jaunt",wait:4);shot("e6-older",after:1.5);away()
+        tap("Advanced",wait:5);shot("e7-advanced",after:3);has("Byte order",wait:8)
+        tap("Editor",wait:5);has("Editor 1.3, beta",wait:20);_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);shot("e8-kept");expect("gold","4,321",words("Gold"));expect("strength","250",words("Strength"))
+        server("editors list",1);server("editor PPSA21704",1)
+    }
+    /// Unsaved changes are there after iPadOS ended the engine, and after the whole app was closed.
+    func testKeep() {
+        editor();_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);open(box:"Gold");app.typeText("777");away2();tap("Max All, Attributes",wait:4);Thread.sleep(forTimeInterval:1)
+        try? Data().write(to:Self.folder.appendingPathComponent("stop-engine"));Thread.sleep(forTimeInterval:3);heard("engine stopped",wait:10)
+        open(box:"Agility");side(false);Thread.sleep(forTimeInterval:1);away2();expect("gold after a restart","777",words("Gold"));expect("agility","29",words("Agility"));expect("strength","30",words("Strength"));hasNot("The editor stopped");shot("r1-again")
+        try? Data().write(to:Self.folder.appendingPathComponent("stop-engine"));Thread.sleep(forTimeInterval:3);_=starts("Items",wait:4);Thread.sleep(forTimeInterval:3);shot("r2-items");has("Oak Sword 1",wait:5)
+        app.terminate();editor(["-keep"]);shot("r3-ask",after:1);has("Restore Unsaved Changes?",wait:5);has("3 changes",wait:1);answer("Restore");Thread.sleep(forTimeInterval:2);_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);shot("r4-back")
+        expect("gold","777",words("Gold"));expect("agility","29",words("Agility"));_=starts("Save ",wait:4);Thread.sleep(forTimeInterval:3)
+        app.terminate();editor(["-keep"]);Thread.sleep(forTimeInterval:2);hasNot("Restore Unsaved");_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);expect("gold saved","777",words("Gold"));shot("r5-saved")
+    }
+    /// Re-sign and Change Region, from the page of a game and from the buttons of the first page.
+    func testForGame() {
+        launch("game",Self.editors);has("Kuttenberg, main quest",wait:150);Thread.sleep(forTimeInterval:3)
+        _=starts("Manage",wait:6);Thread.sleep(forTimeInterval:1);_=starts("Re-sign a Save",wait:5);shot("s1-resign",after:2);note("games in the window: "+flat().filter{$0.elementType == .button && $0.frame.real && ($0.label.contains("Kingdom") || $0.label.contains("Final") || $0.label.contains("Balatro") || $0.label.contains("PPSA"))}.map(\.label).joined(separator:" | "));tap("Close",wait:4);Thread.sleep(forTimeInterval:1.5)
+        _=starts("Manage",wait:6);Thread.sleep(forTimeInterval:1);_=starts("Change Region",wait:5);shot("s2-region",after:3);tap("Close",wait:4);Thread.sleep(forTimeInterval:1.5)
+        launch("covers");has("Kingdom Come",wait:90);_=starts("Region / Re-sign",wait:6);Thread.sleep(forTimeInterval:1);_=starts("Re-sign a Save",wait:5);shot("s3-all",after:2)
+        launch("game",["-narrow"]);has("Kuttenberg, main quest",wait:90);_=starts("Manage",wait:6);Thread.sleep(forTimeInterval:1);_=starts("Re-sign a Save",wait:5);shot("s4-narrow",after:2)
+    }
+    /// The editor in light, half a screen and upright.
+    func testEditorShapes() {
+        launch("game",Self.editors+["-light"]);has("Wedding Crashers, 17 h 34 min",wait:150);_=starts("Trosky region, day 12",wait:6);has("Editor 1.3, beta",wait:40);_=starts("Hero",wait:4);tap("About Hero",wait:4);shot("t1-light",after:1)
+        XCUIDevice.shared.orientation = .portrait;Thread.sleep(forTimeInterval:3);shot("t2-upright");open(box:"Agility");shot("t3-typing",after:1);away2();_=starts("Items",wait:4);shot("t4-items",after:2);XCUIDevice.shared.orientation = .landscapeLeft
+        launch("game",Self.editors+["-narrow"]);has("Wedding Crashers, 17 h 34 min",wait:150);_=starts("Trosky region, day 12",wait:6);has("Editor 1.3, beta",wait:40);tap("Quick Changes",wait:4);shot("t5-menu",after:1);tap("Hero",wait:4);shot("t6-hero",after:2);open(box:"Strength");shot("t7-typing",after:1);away2();tap("Hero",wait:4);Thread.sleep(forTimeInterval:1);tap("Items",wait:4);shot("t8-items",after:2)
+    }
+    /// Files the editor does not know, another version of the game, and a narrow window.
+    func testEditOther() {
+        launch("game",Self.editors+["-narrow"]);has("Wedding Crashers, 17 h 34 min",wait:150);shot("g1-narrow",after:2);_=starts("Manage",wait:5);shot("g2-manage",after:1);away()
+        _=starts("Trosky region, day 12",wait:6);has("Editor 1.3, beta",wait:40);shot("g3-editor",after:1);tap("Quick Changes",wait:4);tap("Items",wait:4);shot("g4-items",after:2);tap("Advanced",wait:4);shot("g5-advanced",after:2)
+        launch("game",Self.editors);has("Wedding Crashers, 17 h 34 min",wait:90);_=starts("Kuttenberg, main quest",wait:6);has("Byte order",wait:30);shot("g6-hex",after:1);has("not made for this file")
+        launch("work");has("Stop",wait:60);shot("h9-work",after:3);hasNot("Pause")
+    }
+    /// An encrypted save is decrypted and opens. If somebody goes away meanwhile, it is only offered.
+    func testOpenAfter() {
+        launch("covers",["-chain"]+Self.editors);tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);tap("Connect",wait:20);has("Pick Your Games",wait:60)
+        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
+        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
+        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap();has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:3)
+        leavePS5();has("Saves Imported",wait:60);tap("Later",wait:10);Thread.sleep(forTimeInterval:2);_=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:3);shot("k1-game")
+        _=starts("Playline 0",wait:8);shot("k2-question",after:1);tap("Decrypt and Open",wait:5);allow();shot("k3-decrypting",after:2);has("Byte order",wait:90);shot("k4-open",after:1)
+        app.buttons.matching(NSPredicate(format:"label CONTAINS 'slot.bin'")).firstMatch.tap();shot("k5-box",after:2);has("Other saves from this date");away();away()
+        app.typeKey("[",modifierFlags:.command);Thread.sleep(forTimeInterval:3);shot("k6-back")
+        _=starts("Playline 1",wait:8);tap("Decrypt and Open",wait:5);Thread.sleep(forTimeInterval:1);tap("Games",wait:4);has("Decrypt finished",wait:90);shot("k7-offered",after:1);hasNot("Byte order");tap("Open",wait:5);has("Byte order",wait:20);shot("k8-open",after:1)
+    }
+    /// The covers follow two fingers.
+    func testPinch() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8);shot("h0-covers")
+        func wide(_ words:String) {Thread.sleep(forTimeInterval:1.5);note("cover \(Int(kingdom.frame.width)) wide, "+words)}
+        wide("at first");tap("Sort",wait:8);tap("Smaller Covers",wait:5);Thread.sleep(forTimeInterval:3);wide("smaller");shot("h1-smaller")
+        app.scrollViews.firstMatch.pinch(withScale:0.45,velocity:-1.5);wide("after pinching together");shot("h2-together")
+        app.scrollViews.firstMatch.pinch(withScale:2.2,velocity:1.5);wide("after pulling apart");shot("h3-apart")
+        app.scrollViews.firstMatch.pinch(withScale:4,velocity:3);wide("as large as it goes");shot("h4-largest")
+        _=starts("Get Saves",wait:5);shot("h5-get",after:1);away();_=starts("Region / Re-sign",wait:5);shot("h6-region",after:1);away()
+        launch("arrived");has("Select All Games",wait:60);shot("h7-arrived",after:2);tap("Select All Games",wait:4);shot("h8-all",after:1);has("Select None")
+        launch("work");has("Stop",wait:60);shot("h9-work",after:3);hasNot("Pause")
+    }
     /// The name of a save is changed in its details.
     func testName() {
         launch("game");has("Trosky region, day 12",wait:120);Thread.sleep(forTimeInterval:6);shot("b3-page")
