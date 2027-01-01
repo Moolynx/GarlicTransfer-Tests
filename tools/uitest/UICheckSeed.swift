@@ -221,3 +221,20 @@ final class UICheckDelegate:NSObject,UIApplicationDelegate {
         ProcessInfo.processInfo.arguments.contains("-uiLandscape") ? .landscapeRight : .portrait
     }
 }
+
+/// Writes down how wide the window in front is while it changes its size, so that a test can tell a glide from a jump.
+@MainActor enum WindowWatch {
+    static func look(_ words:String) {
+        guard UICheckSeed.active else{return}
+        Task {
+            var seen:[String]=[];let start=Date()
+            while Date().timeIntervalSince(start)<2 {
+                if let window=UIApplication.shared.connectedScenes.compactMap({$0 as? UIWindowScene}).first?.keyWindow,let view=window.rootViewController?.presentedViewController?.view,let now=view.layer.presentation(),let all=window.layer.presentation() {
+                    let wide="\(Int(now.convert(now.bounds,to:all).width))";if seen.last != wide {seen.append(wide)}
+                }
+                try? await Task.sleep(nanoseconds:8_000_000)
+            }
+            Chain.note("window in \(words): "+seen.joined(separator:", "))
+        }
+    }
+}

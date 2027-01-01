@@ -46,6 +46,7 @@ export const editor = {
         { id: "gem", name: "Gem 1", kind: "choice", list: "items", at: { script: "gem" } },
       ] })),
     ] },
+    { name: "Recipes", area: "Hero", icon: "book", controls: [{ id: "recipes", name: "Known", kind: "table", rows: { script: "recipes" }, add: true, delete: true, once: true, columns: [{ id: "recipe", name: "Recipe", kind: "choice", list: "items", at: { script: "recipe" } }] }] },
     { name: "Collection", area: "Hero", icon: "ship", controls: [{ id: "looks", name: "Not in Use", kind: "table", rows: { script: "looks" }, delete: true, columns: [{ id: "look", name: "Item", kind: "info", at: { script: "look" } }, { id: "sort", name: "Type", kind: "info", at: { script: "sort" } }] }] },
     { name: "Perks", area: "Hero", icon: "star", controls: [{ id: "perks", name: "Perks", kind: "flags", list: "perks", at: { script: "perk" } }] },
     { name: "World", area: "World", icon: "map", untested: true, controls: [
@@ -69,7 +70,7 @@ const SORTS = (id) => { const i = Number(id.slice(1)); return i < 50 ? "Tattoos"
 const item = (m, row) => m.items.find((x) => x.id === row);
 export const script = {
   open(b) { const m = read(b); m.size = b.length; m.items ??= Array.from({ length: 26 }, (_, i) => ({ id: i, item: (i * 5) % 40, amount: 1 + i % 9, quality: 1 + i % 3, condition: 40 + i * 2 }));
-    m.agility ??= 9; m.speed ??= 1.5; m.known ??= {}; m.done ??= {}; m.perks ??= [1, 4, 40]; m.next ??= 100;
+    m.agility ??= 9; m.speed ??= 1.5; m.known ??= {}; m.done ??= {}; m.perks ??= [1, 4, 40]; m.next ??= 100; m.recipes ??= [1, 2, 3];
     m.gear ??= Object.fromEntries(Array.from({ length: 18 }, (_, i) => ["g" + i, { n: i, quality: 1 + i % 3, level: [13, 10, 13, 9, 7, 4][i % 6], gem: i }])); m.looks ??= Array.from({ length: 90 }, (_, i) => "l" + i); return m; },
   close(m) { const { size, ...rest } = m, out = bytes.encode("EXQJ" + JSON.stringify(rest)); const all = new Uint8Array(Math.max(size, out.length)).fill(32); all.set(out); return all; },
   read(m, name, row) {
@@ -77,6 +78,7 @@ export const script = {
     if (name !== "perk" && String(row)[0] === "g") { const g = m.gear[row], i = g.n; return { piece: g.n < 4 ? g.piece ?? i * 3 + 1 : word(i * 3 + 1), level: g.level, quality: g.quality, gem: g.gem, gems: i % 4 ? i % 4 + (i % 4 === 1 ? " Gem" : " Gems") : "No Gems", s0: ["Dane Axe", "Great Sword", "Light Shield"][i % 3], s1: 100 + i, s2: 31 + i, s3: 127 - i, s4: 59 + i, s5: 21 }[name]; }
     if (["item", "amount", "quality", "condition"].includes(name)) return item(m, row)[name];
     if (name === "perk") return m.perks.includes(row);
+    if (name === "recipe") return Number(row.slice(1));
     if (name === "look") return "Look " + (Number(row.slice(1)) + 1); if (name === "sort") return SORTS(row);
     if (name === "place") return row.includes("/") ? "Town " + row.split("/")[1] : "Region " + row;
     if (name === "known") return row.includes("/") ? m.known[row] ?? 0 : null;
@@ -84,6 +86,7 @@ export const script = {
     if (name === "done") return !!m.done[row];
   },
   write(m, name, value, row) {
+    if (name === "recipe") { m.recipes = m.recipes.map((x) => x === Number(row.slice(1)) ? value : x); return; }
     if (String(row)[0] === "g") { const g = m.gear[row]; if (name === "piece") g.level = 1; g[name] = value; return; }
     if (["item", "amount", "quality", "condition"].includes(name)) item(m, row)[name] = value;
     else if (name === "perk") m.perks = value ? [...m.perks, row].sort((a, b) => a - b) : m.perks.filter((x) => x !== row);
@@ -93,12 +96,13 @@ export const script = {
   rows(m, name, outer) {
     if (name === "items") return m.items.map((x) => ({ id: x.id, ...(x.id === 0 ? { delete: false } : x.id === 1 ? { delete: "This belongs to a quest that may not finish." } : {}) }));
     if (name === "worn" || name === "bag") return Object.keys(m.gear).filter((k) => (m.gear[k].n < 4) === (name === "worn")).map((id) => ({ id }));
+    if (name === "recipes") return m.recipes.map((x) => ({ id: "r" + x }));
     if (name === "looks") return m.looks.map((id) => ({ id, group: SORTS(id) }));
     if (name === "places") return ["A", "B"].flatMap((r) => [{ id: r, level: 0 }, ...Array.from({ length: 35 }, (_, i) => ({ id: r + "/" + (i + 1), level: 1, ...(i % 5 === 4 ? { tag: "small" } : {}) }))]);
     if (name === "quests") return [0, 1, 2]; if (name === "steps") return Array.from({ length: 4 + outer }, (_, i) => outer + "/" + i);
   },
-  add(m, name, value) { const id = m.next++; m.items.push({ id, item: value, amount: 1, quality: 1, condition: 100 }); return id; },
-  remove(m, name, row) { if (name === "looks") { m.looks = m.looks.filter((x) => x !== row); return; } if (name === "bag") { delete m.gear[row]; return; } m.items = m.items.filter((x) => x.id !== row); },
+  add(m, name, value) { if (name === "recipes") { m.recipes.push(value); return "r" + value; } const id = m.next++; m.items.push({ id, item: value, amount: 1, quality: 1, condition: 100 }); return id; },
+  remove(m, name, row) { if (name === "recipes") { m.recipes = m.recipes.filter((x) => "r" + x !== row); return; } if (name === "looks") { m.looks = m.looks.filter((x) => x !== row); return; } if (name === "bag") { delete m.gear[row]; return; } m.items = m.items.filter((x) => x.id !== row); },
   run(m, name, row) { if (name === "repair") { item(m, row).condition = 100; return "Repaired"; } if (name === "repair-all") { const n = m.items.filter((x) => x.condition < 100).length; m.items.forEach((x) => { x.condition = 100; }); return `Repaired ${n} items`; } },
   can(m, name, row) { if (name === "nothing") return "The tournament has not started"; if (name === "repair") return item(m, row).condition < 100 ? true : "Already in full condition"; return m.items.some((x) => x.condition < 100) ? true : "Nothing to repair"; },
   summary(b) { const m = read(b); return { name: m.quest, detail: `${Math.floor(m.played / 3600)} h ${Math.floor(m.played / 60) % 60} min`, order: m.n }; },

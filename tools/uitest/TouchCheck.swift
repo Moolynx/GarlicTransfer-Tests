@@ -220,8 +220,8 @@ final class TouchCheck:XCTestCase {
         _=starts("Last Copied");shot("41-bycopied",after:1)
         tap("Covers",wait:5);shot("42-covers",after:3);tap("List",wait:5)
         tap("Close",0,wait:5);Thread.sleep(forTimeInterval:1);shot("45-hidden");has("Pick your games")
-        _=starts("Pick your games");tap("Search",wait:3);tapWide("Disconnect from PS5");shot("46-finishask",after:1);has("Disconnect from PS5?")
-        answer("Disconnect",wait:5);shot("47-closing",after:2);has("Your PS5 Is Restarting")
+        _=starts("Pick your games");tap("Search",wait:3);tapWide("Disconnect");shot("46-finishask",after:1);has("Disconnect from PS5?")
+        answer("Disconnect",wait:5);shot("47-closing",after:2);has("Your PS5 is restarting")
     }
     func test6Arrived() {
         launch("arrived")
@@ -356,7 +356,7 @@ final class TouchCheck:XCTestCase {
     }
     /// The button in the window, and then the question.
     func leavePS5() {
-        tapWide("Disconnect from PS5",last:true);has("Disconnect from PS5?",wait:8);answer("Disconnect",wait:8)
+        tapWide("Disconnect",last:true);has("Disconnect from PS5?",wait:8);answer("Disconnect",wait:8)
     }
     /// Gets the made-up game and decrypts all of it.
     func getAll(_ shots:String) {
@@ -473,7 +473,7 @@ final class TouchCheck:XCTestCase {
         games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
         app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
         has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8)
-        tap("Show",wait:8);tapWide("Disconnect from PS5",last:true);two("Disconnect from PS5?","Disconnect","o0-ask");Thread.sleep(forTimeInterval:6)
+        tap("Show",wait:8);tapWide("Disconnect",last:true);two("Disconnect from PS5?","Disconnect","o0-ask");Thread.sleep(forTimeInterval:6)
         _=starts("PPSA12345",wait:15);_=starts("Manage",wait:8);tap("Backup / Restore",wait:6);tap("In the Cloud",wait:8);has("Versions on This iPad",wait:8);has("There is no backup of this game yet",wait:15);shot("o1-tab")
         hold(25);tap("Back Up to Cloud",wait:6);two("Back Up to Cloud?","Back Up","o2-ask");has("Backing Up to Cloud",wait:15);has("Uploading to GarlicSaves",wait:20);shot("o3-moving",after:4)
         tap("Hide",wait:5);shot("o4-bar",after:1.5);tap("Activity",wait:6);has("Backing up ",wait:6);shot("o5-activity",after:1);away()
@@ -783,14 +783,14 @@ final class TouchCheck:XCTestCase {
     // MARK: Editor
 
     /// The box of a number, open or not.
-    func box(_ name:String)->XCUIElementSnapshot? {let screen=app.frame;return flat().first{$0.label==name && abs($0.frame.height-44)<4 && $0.frame.width>90 && screen.contains($0.frame)}}
+    func box(_ name:String)->XCUIElementSnapshot? {let screen=app.frame;return flat().first{$0.label==name && $0.elementType != .staticText && $0.frame.height<60 && $0.frame.width>30 && screen.contains($0.frame)}}
     func words(_ name:String)->String {box(name)?.value as? String ?? "?"}
     func typed(_ name:String)->String {flat().first{$0.elementType == .textField && $0.label==name}?.value as? String ?? "?"}
     func expect(_ what:String,_ is:String,_ now:String) {note((now == `is` ? "ok " : "WRONG ")+what+" is "+now+(now == `is` ? "" : ", not "+`is`))}
-    /// On a page the minus and the plus are to the left of the box, in a list they are on both sides.
-    @discardableResult func open(box name:String,list:Bool=false)->CGRect? {
-        guard let before=box(name) else{note("NO BOX "+name);return nil}
-        press(at:CGPoint(x:list ? before.frame.midX : before.frame.maxX-28,y:before.frame.midY));Thread.sleep(forTimeInterval:2.5);keyboard2()
+    /// The number is in the middle, between the minus and the plus.
+    @discardableResult func open(box name:String)->CGRect? {
+        guard let before=box(name) else{note("NO BOX \(name), only "+flat().filter{$0.label==name}.map{"\($0.elementType.rawValue) \($0.frame)"}.joined(separator:"; "));return nil}
+        press(at:CGPoint(x:before.frame.midX,y:before.frame.midY));Thread.sleep(forTimeInterval:2.5);keyboard2()
         if let after=box(name) {note("box \(name) was at \(Int(before.frame.midX)),\(Int(before.frame.midY)) wide \(Int(before.frame.width)), is at \(Int(after.frame.midX)),\(Int(after.frame.midY)) wide \(Int(after.frame.width))")
             let keys=app.keyboards.firstMatch;if keys.exists {note((after.frame.maxY<=keys.frame.minY-12 ? "ok above" : "WRONG behind")+" the keyboard at \(Int(keys.frame.minY))")} else {note("no keyboard on screen")}}
         return before.frame
@@ -825,12 +825,62 @@ final class TouchCheck:XCTestCase {
         app.swipeUp();Thread.sleep(forTimeInterval:1);shot("p3-lower");open(box:"Play Time, minutes");shot("p4-time",after:0.5);side(true);tap("Undo",wait:3);Thread.sleep(forTimeInterval:1);away2();shot("p5-after")
     }
     /// A tap where nothing is.
+    /// Two buttons side by side are equally wide.
+    func evenButtons(_ one:String,_ other:String) {
+        let all=flat().filter{$0.elementType == .button && $0.frame.real},a=all.last{$0.label==one}?.frame,b=all.last{$0.label==other}?.frame
+        guard let a,let b else{note("NO PAIR "+one+", "+other);return}
+        note((abs(a.width-b.width)<1.5 ? "ok " : "WRONG ")+"\(one) is \(Int(a.width)) wide and \(other) \(Int(b.width))")
+    }
+    /// Says when something happens, for the video.
+    func mark(_ words:String) {note(String(format:"MARK %.2f ",Date().timeIntervalSince1970)+words)}
+    /// One tap for everything that is not in the list yet.
+    func testAddAll() {
+        editor();_=starts("Recipes",wait:4);Thread.sleep(forTimeInterval:1.5);shot("y1-list");tap("Add",wait:4);shot("y2-add",after:2);hasNot("Iron Axe 2");has("Add All 33",wait:4)
+        tap("Add All 33",wait:4);Thread.sleep(forTimeInterval:2);shot("y3-added");tap("Add",wait:4);shot("y4-again",after:2);if flat().contains(where:{$0.label.hasPrefix("Add All")}) {note("still offers "+(flat().last{$0.label.hasPrefix("Add All")}?.label ?? ""))}
+        press(at:CGPoint(x:app.frame.width*0.4,y:app.frame.height*0.97));Thread.sleep(forTimeInterval:1.5);undo();shot("y5-undone");has("Golden Helmet 4");hasNot("Oak Sword 1");_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1)
+        let name=app.textFields["Name"].firstMatch;if name.exists {note("name is \(Int(name.frame.width)) wide");name.tap();Thread.sleep(forTimeInterval:1);keyboard2();shot("y6-name");app.typeText("A Rather Long Name");Thread.sleep(forTimeInterval:1);note("name is \(Int(name.frame.width)) wide");shot("y7-long");away2()}
+        app.swipeUp();Thread.sleep(forTimeInterval:1)
+        open(box:"Play Time, hours");shot("y8-hours");open(box:"Play Time, minutes");shot("y9-minutes");away2()
+    }
+    /// Everything that moves, for a video.
+    func testMotion() {
+        editor();mark("group");_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:2);mark("number");open(box:"Gold");app.typeText("777");Thread.sleep(forTimeInterval:1);mark("number closes");away2()
+        mark("group");_=starts("Items",wait:4);Thread.sleep(forTimeInterval:2);mark("item in");tap("More, Oak Sword 1",wait:4);Thread.sleep(forTimeInterval:2);mark("item back");_=starts("Items",wait:4);Thread.sleep(forTimeInterval:2)
+        mark("question");tap("Trosky region, day 12",wait:4);Thread.sleep(forTimeInterval:2);mark("question goes");answer("Don't Save");Thread.sleep(forTimeInterval:2)
+        launch("covers",["-chain"]);tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);Thread.sleep(forTimeInterval:2);mark("connect");tap("Connect",wait:20);allow();has("Pick Your Games",wait:60);Thread.sleep(forTimeInterval:3)
+    }
+    /// The window of an import changes its size between its steps.
+    func testGlide() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);Thread.sleep(forTimeInterval:2);mark("connect");tap("Connect",wait:20);allow();has("Pick Your Games",wait:60);Thread.sleep(forTimeInterval:3)
+        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
+        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1);mark("import")
+        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap();has("Imported just now",wait:60);Thread.sleep(forTimeInterval:3)
+        mark("question");tapWide("Disconnect",last:true);Thread.sleep(forTimeInterval:3);mark("cancel");answer("Cancel");Thread.sleep(forTimeInterval:2)
+    }
+    /// The covers that are on the screen, from the top left.
+    func covers()->[(String,CGRect)] {
+        flat().filter{$0.elementType == .button && $0.label.contains("version") && $0.frame.real && $0.frame.height>120}.map{($0.label.components(separatedBy:",")[0],$0.frame)}
+            .sorted{abs($0.1.minY-$1.1.minY)>20 ? $0.1.minY<$1.1.minY : $0.1.minX<$1.1.minX}
+    }
+    func corner(_ words:String) {
+        let all=covers(),edge:CGFloat=90;guard let one=all.first(where:{$0.1.maxY-edge>$0.1.height*0.35}) else{note("NO COVERS "+words);return}
+        note("\(words): at the top left \(one.0), \(Int(one.1.minX)),\(Int(one.1.minY)), \(Int(one.1.width)) wide, \(all.count) on screen")
+    }
+    func testCorner() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8);corner("at first")
+        let page=app.scrollViews.firstMatch;page.pinch(withScale:2.2,velocity:1.5);Thread.sleep(forTimeInterval:2);corner("larger")
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.8)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.32)));Thread.sleep(forTimeInterval:2);corner("scrolled");shot("z1-scrolled")
+        mark("pinch together");page.pinch(withScale:0.6,velocity:-0.6);Thread.sleep(forTimeInterval:2);corner("pinched together");shot("z2-together")
+        mark("pinch apart");page.pinch(withScale:1.7,velocity:0.6);Thread.sleep(forTimeInterval:2);corner("pulled apart");shot("z3-apart")
+        mark("key");app.typeKey("-",modifierFlags:.command);Thread.sleep(forTimeInterval:1.5);corner("one key smaller");app.typeKey("+",modifierFlags:.command);Thread.sleep(forTimeInterval:1.5);corner("one key larger");shot("z4-keys")
+        mark("list");tap("Sort",wait:5);shot("z5-sort",after:1)
+    }
     func away2() {press(at:CGPoint(x:app.frame.width*0.31,y:68));Thread.sleep(forTimeInterval:1.5);note(app.keyboards.count==0 ? "ok keyboard closed" : "KEYBOARD STILL THERE")}
     /// What came with 1.6.0 at the end: labels, the buttons of short lists, the number of gems, and headings that open and close.
     func testNew() {
         editor();for one in ["Undo","Redo","Save"] {hasNot(one)};has("Not Tested",wait:3);shot("v1-quick",after:0.5)
         _=starts("Gear",wait:4);Thread.sleep(forTimeInterval:2);shot("v2-gear");all(["Worn","Max Level","Take it off in the game","In the Bag"]);has("Critical Chance 60, 1 Gem",wait:3);hasNot("Weight 21")
-        open(box:"Level",list:true);shot("v3-open",after:0.5);side(false);expect("level","12",typed("Level"));away2();expect("level","12",words("Level"));all(["Undo","Redo","Save 1 Change"]);shot("v4-changed",after:0.5)
+        open(box:"Level");shot("v3-open",after:0.5);side(false);expect("level","12",typed("Level"));away2();expect("level","12",words("Level"));all(["Undo","Redo","Save 1 Change"]);shot("v4-changed",after:0.5)
         tap("Max Level",wait:4);Thread.sleep(forTimeInterval:1.5);expect("max level","13",words("Level"));shot("v5-max")
         undo();undo();has("Redo",wait:2);hasNot("Save 1 Change");shot("v6-undone",after:0.5)
         let piece=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, Iron Axe'")).firstMatch;if piece.waitForExistence(timeout:4) {piece.tap()} else {note("NO PIECE")};Thread.sleep(forTimeInterval:1);tap("Item",wait:4);Thread.sleep(forTimeInterval:2);shot("v6b-options");all(["Search","Sort By","Filters","Weapons"])
@@ -1008,7 +1058,7 @@ final class TouchCheck:XCTestCase {
         tap("More Games",wait:5);has("Pick Your Games",wait:8);shot("k3-more",after:1);tap("Close",wait:5);Thread.sleep(forTimeInterval:1)
         tap("Decrypt",wait:8);Thread.sleep(forTimeInterval:0.3);has("Stop Decrypting",wait:3);_=starts("Your PS5 is still connected",wait:4);shot("k4-window",after:0.7)
         has("Decrypt finished",wait:60);if app.buttons["Done"].firstMatch.exists {tap("Done",wait:2)};if app.buttons["Close"].firstMatch.exists {tap("Close",wait:2)}
-        tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:6);shot("k5-status",after:1);tapWide("Disconnect from PS5",last:true);shot("k5-ask",after:1);has("Your PS5 restarts by itself",wait:5);answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
+        tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:6);shot("k5-status",after:1);tapWide("Disconnect",last:true);shot("k5-ask",after:1);has("Your PS5 restarts by itself",wait:5);answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
         heard("a transfer from the PS5 is over, finished: true",wait:20)
     }
     /// Right after an import: the PS5 is still connected, and the PS5 status disconnects it.
@@ -1018,8 +1068,10 @@ final class TouchCheck:XCTestCase {
         let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
         games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1)
         app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap()
-        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);tap("Close",wait:8);has("Your PS5 is still connected",wait:10)
-        tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:10);shot("k5-status",after:1);tapWide("Disconnect from PS5",last:true);has("Disconnect from PS5?",wait:8);has("Your PS5 restarts by itself",wait:5);shot("k5-ask");answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
+        has("PPSA99999",wait:60);Thread.sleep(forTimeInterval:2);has("Imported just now",wait:10);shot("k4-imported");evenButtons("Disconnect","Import")
+        _=starts("Last Copied",wait:5);shot("k4b-bycopied",after:1);tap("Covers",wait:5);shot("k4c-covers",after:2);has("Imported just now",wait:3);tap("List",wait:5)
+        tap("Close",wait:8);has("Your PS5 is still connected",wait:10)
+        tap("Show",wait:5);has("Still connected. Disconnect it to play",wait:10);shot("k5-status",after:1);tapWide("Disconnect",last:true);has("Disconnect from PS5?",wait:8);has("Your PS5 restarts",wait:5);shot("k5-ask");answer("Disconnect",wait:5);shot("k6-restarting",after:0.7);Thread.sleep(forTimeInterval:8);shot("k7-after");hasNot("Your PS5 is still connected")
         heard("a transfer from the PS5 is over, finished: true",wait:20)
     }
     /// The window of the work, with its steps, while the PS5 is connected and after something went wrong.

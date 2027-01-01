@@ -13,6 +13,9 @@ The branches called `compile` and `temp-…` come from single runs and can be de
 | `scripts/try.sh` | Compiles the project as it is in the folder, on a Mac of this repository. |
 | `scripts/tap.sh PART…` | Starts tap tests on a simulated iPad, with the project as it is in the folder. `TESTS1="testSelect testList"` says what part `touch1` runs, and so on up to `touch5`. |
 | `scripts/waitshots.sh "2026-12-26 08:00" PART…` | Waits for results newer than that time (UTC) and unpacks pictures and notes to `/tmp/x<part>`. |
+| `scripts/notes.sh "2026-12-26 08:00" PART…` | Shows at once what the parts have noted so far, without waiting. |
+| `scripts/moves.sh PART TEST OUT.jpg WORDS SECONDS` | From the video of a test: the frames in which something moves, from a mark on. `testMotion`, `testCorner` and `testGlide` are filmed. |
+| `scripts/frames.sh PART TEST OUT.jpg WORDS` | The same with every frame, a few for each second. |
 | `scripts/see.sh` | Shows how far the last run is. |
 | `scripts/fresh.sh MINUTES PART…` | Waits for results newer than the last push, unpacks them to `/tmp/z<part>` and shows what a test missed. |
 | `scripts/rules_check.py` | Run in the folder of the app: finds corners, buttons, colours, questions and words that break the design rules. |

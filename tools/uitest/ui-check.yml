@@ -87,7 +87,7 @@ jobs:
             for f in *.png; do
               sips -Z 1500 -s format jpeg -s formatOptions 80 "$f" --out "$RUNNER_TEMP/out/${f%.png}.jpg" >/dev/null
             done
-            cp /tmp/shots/*.txt "$RUNNER_TEMP/out/" 2>/dev/null || true
+            cp /tmp/shots/*.txt /tmp/shots/*.mp4 "$RUNNER_TEMP/out/" 2>/dev/null || true
             cd "$RUNNER_TEMP/out" && git init -q && git checkout -q -b shots && git add . \
               && git -c user.name=ui-check -c user.email=ui-check@users.noreply.github.com commit -qm "Simulator pictures" \
               && git push -q -f "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "shots:temp-ui-shots-${{ matrix.part }}"
@@ -110,12 +110,15 @@ jobs:
             for i in $(seq 1 12); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); echo "WAIT $(date +%T) load $L" >> /tmp/shots/notes.txt; [ "$L" -lt 12 ] && break; sleep 10; done
             for t in $(cat TouchCheck/${{ matrix.part }}.txt); do
               [ $t = testScreensLight ] && xcrun simctl ui "$ID" appearance light
+              V=; case $t in testMotion|testCorner|testGlide) xcrun simctl io "$ID" recordVideo --codec h264 -f "/tmp/$t.mov" 2>/tmp/$t.rec & V=$!
+                for i in $(seq 1 40); do grep -q started /tmp/$t.rec && break; sleep 0.25; done; echo "VIDEO $t $(python3 -c 'import time;print(time.time())')" >> /tmp/shots/notes.txt ;; esac
               xcodebuild test-without-building -scheme TouchCheck -project GarlicTransfer.xcodeproj -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
                 -only-testing:"TouchCheck/TouchCheck/$t" > "/tmp/$t.log" 2>&1 || true
               if grep -q "failed to initialize" "/tmp/$t.log"; then
                 xcodebuild test-without-building -scheme TouchCheck -project GarlicTransfer.xcodeproj -destination "id=$ID" -derivedDataPath "$RUNNER_TEMP/dd" \
                   -only-testing:"TouchCheck/TouchCheck/$t" > "/tmp/$t.log" 2>&1 || true
               fi
+              if [ -n "$V" ]; then kill -INT $V; wait $V || true; avconvert --preset Preset1280x720 --source "/tmp/$t.mov" --output "/tmp/shots/$t.mp4" --replace >/dev/null 2>&1 || cp "/tmp/$t.mov" "/tmp/shots/$t.mp4"; fi
               { echo "== $t"; grep -E "error:|Test Case|crash|failed" "/tmp/$t.log" | tail -15; } >> /tmp/shots/notes.txt
               sleep 1; share || true
             done; sleep 5; share ;;

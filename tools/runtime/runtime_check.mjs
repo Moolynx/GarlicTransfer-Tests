@@ -39,4 +39,13 @@ for (let run = 0; run < 60; run++) {
   const kept = await seen(), done = j(await g.finish()); is("saves", !!done.error, false); is("the same after saving", (await seen()).rows, kept.rows);
 }
 await open(); await set("item", 2, "r0"); await set("level", 9, "r1"); const before = await rows(); j(await g.finish()); disk = Uint8Array.from(atob(g.part(0, 99)), (c) => c.charCodeAt(0)); await g.kept(); is("saved", [await rows(), await count()], [before, 0]);
+// Things that exist only once, with Add All. Two are on the belt and one is worn, so three are missing, and only two fit.
+{ await g.load(url.pathToFileURL(path.join(here, "belt.mjs")).href); const BELT = [0x42, 7, 5, 2, 1, 2, 0, 0, 0x10, 0x27, 0, 0];
+  const again = async (b = BELT) => { disk = Uint8Array.from(b); return j(await g.open("x", "a.belt")); }, belt = async () => j(await g.rows(["belt"])).map((r) => r.cells.item), control = async (id) => j(await g.page()).groups[0].controls.find((c) => c.id === id);
+  await again(); const c = await control("belt"); is("what is there already", [c.once, c.had.toSorted()], [true, [1, 2, 5]]); is("a single tried value", (await control("luck")).limits, { min: 0, max: 99, usual: [7, 7], tried: true });
+  let said = j(await g.change({ do: "adds", path: ["belt"], values: [1, 2, 3, 4, 5, 6] })); is("only what fits", [said.said, said.changes, await belt()], ["Only 2 of 3 fit", 1, [1, 2, 3, 4]]);
+  said = j(await g.change({ do: "adds", path: ["belt"], values: [6] })); is("a full belt", [said.error, said.changes, await belt()], ["No more entries fit.", 1, [1, 2, 3, 4]]);
+  await g.back(false); is("one Undo for all", [await belt(), j(await g.page()).changes], [[1, 2], 0]); await g.back(true); is("and one Redo", await belt(), [1, 2, 3, 4]);
+  await again([0x42, 7, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0]); said = j(await g.change({ do: "adds", path: ["belt"], values: [2, 3] })); is("everything fits", [said.said, await belt()], ["", [1, 2, 3]]); is("saves", j(await g.finish()).error, undefined);
+  disk = Uint8Array.from(BELT); is("a date as a number", j(await g.summaries([{ url: "x", name: "a.belt" }])), [{ name: "7", detail: "", order: null, saved: 10000 }]); }
 console.log(bad ? `${bad} wrong` : "The engine is fine"); process.exit(bad ? 1 : 0);

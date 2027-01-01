@@ -473,9 +473,11 @@ index f5db432..2bb416b 100644
          try? Disk.makeFolder(home)
          // Nothing in there was ever the only copy.
          let left = TempFiles.all(home, but: [CloudStore.used(home)].compactMap { $0 }, start: true)
-@@ -223,6 +224,7 @@ import GarlicCore
+@@ -222,8 +223,9 @@ import GarlicCore
+         openAccounts()
          openUsers()
          downloads = PS5Transfers.downloads(in: downloadsFolder)
+         LastCopied.keep(downloads)
          library.load(from: home)
 +        UICheckSeed.animate(workProgress)
          library.objectWillChange.sink { [weak self] in self?.gamesCache = nil }.store(in: &watching)
@@ -556,7 +558,7 @@ index 2b34534..10156f6 100644
          .onChange(of: model.downloadEntries.map(\.id), initial: true) { _, ids in entriesChanged(ids) }
          .onChange(of: model.getPhase, initial: true) { _, phase in if phase == .arrived { tickFirst() } }
          .modifier(WindowSize(wide: model.getPhase == .choosing))
-+        .task { if UICheckSeed.active, !Chain.on { asList = UICheckSeed.screen != "pickcovers"; try? await Task.sleep(nanoseconds: 1_000_000_000); if picked.isEmpty, UICheckSeed.screen != "pick" { picked = [1, 2] } } }
++        .task { if UICheckSeed.active, !Chain.on { asList = UICheckSeed.screen != "pickcovers"; try? await Task.sleep(nanoseconds: 1_000_000_000); if picked.isEmpty, UICheckSeed.screen != "pick" { picked = [1, 2] } } }.onChange(of: model.getPhase) { _, phase in WindowWatch.look("\(phase)") }
          .onAppear { model.lookNow() }
          .task { await model.followNumbers() }
      }
