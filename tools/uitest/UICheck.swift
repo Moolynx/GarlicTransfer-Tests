@@ -4,7 +4,7 @@ import GarlicCore
 /// Temporary: puts the app into each state for the simulator pictures. Never merged.
 @MainActor extension Model {
     func uiCheckProblem() {
-        problem=PlainProblem.explain(GarlicError.answered(400,"File too large"));problemOperation = .decrypt
+        problem=PlainProblem.explain(GarlicError.answered(400,"File too large"))
     }
     /// Three saves are decrypted, one is on its way.
     /// GarlicSaves gave up on one save.
@@ -15,27 +15,35 @@ import GarlicCore
         trace.tell(.parts(0,of:52),at:start);trace.tell(WorkStep(.uploading,done:0,total:512*mb),at:start);trace.tell(WorkStep(.uploading,done:210*mb,total:512*mb),at:start.addingTimeInterval(30));trace.tell(.parts(21,of:52),at:start.addingTimeInterval(30))
         for n in 1...5 {trace.tell(.again(part:22,tries:n,because:"GarlicSaves answered 503"),at:start.addingTimeInterval(30+Double(n)))}
         trace.tell(.stopped("GarlicSaves answered 503: Service Unavailable"),at:start.addingTimeInterval(38))
-        workProgress.end();workProgress.traces=[last:trace];busy=false;running=nil
-        workRun=WorkRun(operation:.decrypt,items:[last])
-        problem=PlainProblem.explain(GarlicError.answered(503,"Service Unavailable"));problemOperation = .decrypt
+        workProgress.end();workProgress.traces=[last:trace];worker=nil;queue=[];settle()
+        workRun=WorkRun(items:[last])
+        problem=PlainProblem.explain(GarlicError.answered(503,"Service Unavailable"))
     }
-    func uiCheckWork(coming:Bool=false) {
+    /// An import runs, jobs wait, and so does an upload.
+    func uiCheckQueue() {
+        timed=true;worker=Task{};queue=items.filter(\.isOpen).map(\.id);settle()
+        uiCheckTransfer("copying")
+        nextTransfers=[NextTransfer(kind:.send(SendChoice("PPSA14251")),game:"PPSA14251",title:"Upload Mafia: The Old Country")]
+    }
+    func uiCheckWork(coming:Bool=false,upload:Bool=false) {
         let ids=items.filter{$0.operation == .decrypt && gameID(of:$0.id)=="PPSA21705" && $0.source != nil && ($0.finished.map{$0.timeIntervalSinceNow > -1000} ?? true)}.sorted{$0.isDone && !$1.isDone}.map(\.id)
-        busy=true;running = .decrypt;workRun=WorkRun(operation:.decrypt,items:ids)
+        // Nothing really runs, and the system is not asked for anything.
+        timed=true;worker=Task{};queue=items.filter{ids.contains($0.id) && !$0.isDone}.map(\.id);if upload {errands=[Errand(operation:.decrypt,saves:[],upload:true,jobs:Set(ids))]};settle()
+        workRun=WorkRun(items:ids)
         for words in ["Queue: Starting with up to 3 jobs.","Accepted one decrypt job for 3 saves.","Sending to GarlicSaves","Verified and separated 3 results from one decrypt job."] {workLines.append(LogLine(date:Date(),topic:"Decrypt",words:words))}
-        workProgress.begin(.decrypt,subject:"Kingdom Come: Deliverance II",total:ids.count);workProgress.count(finished:ids.count-1,total:ids.count)
+        workProgress.begin(.decrypt);workProgress.count(finished:ids.count-1,total:ids.count,subject:"Kingdom Come: Deliverance II")
         if coming,let last=ids.last {
             var trace=WorkTrace();let start=Date().addingTimeInterval(-168),mb:Int64=1048576
-            workRun=WorkRun(operation:.decrypt,items:[last]);workProgress.begin(.decrypt,subject:"Kingdom Come: Deliverance II",total:1)
+            workRun=WorkRun(items:[last]);workProgress.begin(.decrypt);workProgress.count(finished:0,total:1,subject:"Kingdom Come: Deliverance II")
             trace.tell(.parts(0,of:52),at:start);trace.tell(WorkStep(.uploading,done:0,total:512*mb),at:start);trace.tell(.again(part:9,tries:1,because:"GarlicSaves answered 503"),at:start.addingTimeInterval(9));trace.tell(WorkStep(.uploading,done:512*mb,total:512*mb),at:start.addingTimeInterval(70))
             trace.tell(.place(3,of:9),at:start.addingTimeInterval(71));trace.tell(WorkStep(.waiting),at:start.addingTimeInterval(71));trace.tell(WorkStep(.processing),at:start.addingTimeInterval(83));trace.tell(WorkStep(.downloading),at:start.addingTimeInterval(124))
             workProgress.traces=[last:trace]
-            Task {for step in 0..<400 {workProgress.update(last,WorkStep(.downloading,done:(140+Int64(step)*3)*mb,total:512*mb));try? await Task.sleep(nanoseconds:500_000_000)}}
+            Task {for step in 0..<400 {workProgress.update(last,WorkStep(.downloading,done:(140+Int64(step)*3)*mb,total:512*mb),.decrypt);try? await Task.sleep(nanoseconds:500_000_000)}}
             return
         }
         if let last=ids.last {
-            workProgress.update(last,WorkStep(.uploading,done:100*1048576,total:507*1048576))
-            Task {for step in 0..<400 {workProgress.update(last,WorkStep(.uploading,done:(112+Int64(step)*2)*1048576,total:507*1048576));try? await Task.sleep(nanoseconds:500_000_000)}}
+            workProgress.update(last,WorkStep(.uploading,done:100*1048576,total:507*1048576),.decrypt)
+            Task {for step in 0..<400 {workProgress.update(last,WorkStep(.uploading,done:(112+Int64(step)*2)*1048576,total:507*1048576),.decrypt);try? await Task.sleep(nanoseconds:500_000_000)}}
         }
     }
     private func lines(_ words:[String]) {

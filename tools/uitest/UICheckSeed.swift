@@ -178,7 +178,8 @@ import GarlicCore
         // Work on an earlier copy, so its group starts open.
         let past=try add(files[5],.decrypt,done:true,name:"Trosky region, day 9",megabytes:6,age:80_000,batch:UUID())
         if ["sendold","gameold"].contains(screen) {_=try add(files[5],.encrypt,done:true,megabytes:6,age:70_000,parent:past,batch:UUID())}
-        if ["paused","work","getting","connectedwork","trouble"].contains(screen) {_=try add(files[4],.decrypt,done:false,batch:day)}
+        if ["paused","work","getting","connectedwork","trouble","queue"].contains(screen) {_=try add(files[4],.decrypt,done:false,batch:day)}
+        if screen=="queue" {_=try add(files[3],.decrypt,done:false,batch:day);_=try add(files[9],.encrypt,done:false,parent:rebirth)}
         if screen=="failed" {
             _=try add(files[4],.decrypt,done:false,batch:day);items[items.count-1].state = .failed;items[items.count-1].trouble="GarlicSaves could not mount this save"
             _=try add(files[3],.decrypt,done:false,batch:day)
@@ -189,11 +190,11 @@ import GarlicCore
     static func animate(_ work:WorkProgressStore) {
         guard ProcessInfo.processInfo.arguments.contains("-uiCheckProgress") else{return}
         let id=UUID(),total=Int64(507*1048576)
-        work.begin(.decrypt,subject:"Kingdom Come: Deliverance II",total:3)
-        work.count(finished:1,total:3)
+        work.begin(.decrypt)
+        work.count(finished:1,total:3,subject:"Kingdom Come: Deliverance II")
         Task {
             for step in 0..<40 {
-                work.update(id,WorkStep(.uploading,done:min(total,total*45/100+Int64(step)*4_000_000),total:total))
+                work.update(id,WorkStep(.uploading,done:min(total,total*45/100+Int64(step)*4_000_000),total:total),.decrypt)
                 try? await Task.sleep(nanoseconds:500_000_000)
             }
         }

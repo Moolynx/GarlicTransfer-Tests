@@ -228,6 +228,7 @@ class Garlic(BaseHTTPRequestHandler):
             return self.give({"ok": True})
         if path == "/test/plan":
             plan.clear(); plan.update(json.loads(body)); log("plan", json.dumps(plan)); return self.give({"ok": True})
+        if path == "/test/slow": globals()["SLOW"] = float(body or b"1"); return self.give({"ok": True})
         if path == "/test/hold": hold["s"] = float(body or b"0.6"); return self.give({"ok": True})
         if path == "/api/v1/cloud/start":
             ask = json.loads(body)

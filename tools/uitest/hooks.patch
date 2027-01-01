@@ -1,8 +1,6 @@
-diff --git a/App/AppShell.swift b/App/AppShell.swift
-index b2b8c24..97c9256 100644
---- a/App/AppShell.swift
-+++ b/App/AppShell.swift
-@@ -2,6 +2,7 @@ import SwiftUI
+--- a/App/AppShell.swift	2027-01-01 06:51:05.000000000 +0000
++++ b/App/AppShell.swift	2027-01-01 07:23:22.555062686 +0000
+@@ -2,6 +2,7 @@
  import GarlicCore
  
  @main struct GarlicTransferApp: App {
@@ -10,7 +8,7 @@ index b2b8c24..97c9256 100644
      @StateObject private var model = Model()
  
      var body: some Scene {
-@@ -381,6 +382,90 @@ private enum AppWindow: Identifiable {
+@@ -367,6 +368,91 @@
          }, set: { if $0 == nil { model.importQuestion = nil } })
      }
  
@@ -37,6 +35,7 @@ index b2b8c24..97c9256 100644
 +        if model.consoleUsers.isEmpty { model.consoleUsers = [PS5User(id: "0x1a2b3c4d", name: "Player One", uuid: nil, account: "81985529216486895")!] }
 +        if ProcessInfo.processInfo.arguments.contains("-twoUsers") { model.consoleUsers.append(PS5User(id: "0x2b3c4d5e", name: "Guest", uuid: nil, account: "1311768467463790320")!) }
 +        if screen == "activity" { open(.activity) }
++        if screen == "queue" { model.uiCheckQueue(); open(.activity) }
 +        if screen == "logpage" { page = .log }
 +        if screen == "exporting" || screen == "importing" {
 +            let out = screen == "exporting"
@@ -63,10 +62,10 @@ index b2b8c24..97c9256 100644
 +        case "sendnow", "sendold":
 +            if let game = model.gameEntries().first(where: { $0.id == kcd }), let version = (screen == "sendnow" ? game.current.last : game.earlier.first) { send(SendChoice(version)) }
 +        case "work", "getting":
-+            model.uiCheckWork()
-+            if screen == "work" { open(.work) } else { if let version = model.gameEntries().first(where: { $0.id == kcd })?.current.last { send(SendChoice(version)) } }
++            model.uiCheckWork(upload: screen == "getting")
++            if screen == "work" { open(.work) } else { if let version = model.gameEntries().first(where: { $0.id == kcd })?.current.last { choice = SendChoice(version); open(.send) } }
 +        case "worked", "failed":
-+            model.workRun = WorkRun(operation: .decrypt, items: model.line.batch(.decrypt).map(\.id)); open(.work)
++            model.workRun = WorkRun(items: model.items.filter { $0.operation == .decrypt }.map(\.id)); open(.work)
 +        case "steps", "sending", "sent", "stepsmany", "sendingmany":
 +            choice = SendChoice(kcd); lastKind = .send; model.uiCheckTransfer(screen); open(.send)
 +        case "waitbar", "bar": lastKind = screen == "bar" ? .get : .send; model.uiCheckTransfer(screen)
@@ -81,15 +80,15 @@ index b2b8c24..97c9256 100644
 +        case "restore", "restoreplain":
 +            if screen == "restore", let version = model.gameEntries().first(where: { $0.id == kcd })?.versions.first(where: { $0.entries.contains { $0.edited != nil } }) {
 +                model.backUpNow(version) { _ in }
-+                while model.busy { await pause() }
++                repeat { await pause() } while model.filing > 0
 +            }
-+            open(.backups(kcd))
++            open(.backups(kcd, nil))
 +        case "region": open(.region(nil))
 +        case "delete": if let entry = edited() { question = model.question(deleting: entry) }
 +        case "facts": if let entry = edited() { open(.facts(entry)) }
 +        case "editor": if let save = saves.first(where: { $0.kind == .decrypted && $0.slot == "sdimg_playline0" }) { editing = EditorRequest(game: kcd, copy: save.id, path: "playline0.whs") }
-+        case "encrypt": open(.account(HandoffDraft(operation: .encrypt, scopedIDs: Set(saves.filter { $0.kind == .decrypted && $0.slot.contains("playline") }.map(\.id)), thenUpload: true)))
-+        case "resign": resign()
++        case "encrypt": open(.account(HandoffDraft(saves: Set(saves.filter { $0.kind == .decrypted && $0.slot.contains("playline") }.map(\.id)), thenUpload: true), nil))
++        case "resign": open(.region("PPSA14251"))
 +        case "communitysave":
 +            page = .community
 +            community.open(kcd, model: model); await pause()
@@ -101,12 +100,12 @@ index b2b8c24..97c9256 100644
      // MARK: Body
  
      private var pages: some View {
-@@ -392,14 +477,15 @@ private enum AppWindow: Identifiable {
-                 ShareWindow(file: request.file) { done in model.finishExport(request, done: done) }.presentationDetents([.medium, .large]).ignoresSafeArea()
-             }
+@@ -380,14 +466,16 @@
              .asks(importQuestion, look)
--            .fullScreenCover(item: $editing, onDismiss: closed) { request in EditorPage(model: model, library: library, store: editors, request: request, look: look) { editing = nil } }
-+            .fullScreenCover(item: $editing, onDismiss: closed) { request in EditorPage(model: model, library: library, store: editors, request: request, look: look) { editing = nil }.frame(maxWidth: ProcessInfo.processInfo.arguments.contains("-narrow") ? 375 : .infinity) }
+             .fullScreenCover(item: $editing, onDismiss: closed) { request in 
+                 EditorPage(model: model, library: library, store: editors, request: request, look: look, upload: { leaveEditor(upload: $0) }, encrypt: { leaveEditor(export: $0) }) { editing = nil }
++                    .frame(maxWidth: ProcessInfo.processInfo.arguments.contains("-narrow") ? 375 : .infinity)
+             }
              .asks(Binding(get: { model.fileNotice.map { .notice($0.title, $0.message, id: $0.id) } }, set: { if $0 == nil { model.fileNotice = nil } }), look)
      }
      var body: some View {
@@ -118,12 +117,10 @@ index b2b8c24..97c9256 100644
 +            .onChange(of: window?.id) { _, id in if UICheckSeed.active { Chain.note("window \(id ?? "none")") } }
              .onChange(of: model.finishedWork) { _, work in
                  if let work, work.operation == .decrypt { opened(work) }
-                 guard let work, work.operation == .encrypt else { return }
-diff --git a/App/CommunityPage.swift b/App/CommunityPage.swift
-index 3371a24..9929694 100644
---- a/App/CommunityPage.swift
-+++ b/App/CommunityPage.swift
-@@ -147,7 +147,7 @@ extension Model {
+             }
+--- a/App/CommunityPage.swift	2027-01-01 06:51:57.000000000 +0000
++++ b/App/CommunityPage.swift	2027-01-01 06:53:57.379403960 +0000
+@@ -147,7 +147,7 @@
              while let self,!self.waiting.isEmpty,!Task.isCancelled {
                  let next=self.waiting.removeFirst()
                  self.asking=next
@@ -132,7 +129,7 @@ index 3371a24..9929694 100644
                      // One failed look must not hide a game. Stop asking for now.
                      self.waiting=[]
                      if self.problem==nil,self.game==nil {self.problem=error.localizedDescription}
-@@ -181,7 +181,7 @@ extension Model {
+@@ -181,7 +181,7 @@
          loading=true
          task=Task { [weak self] in
              do {
@@ -141,7 +138,7 @@ index 3371a24..9929694 100644
                  guard !Task.isCancelled,let self,self.game==value else{return}
                  self.lists[value]=list;self.saves=list;self.keep(list.count,for:value)
                  self.loading=false
-@@ -212,7 +212,7 @@ extension Model {
+@@ -212,7 +212,7 @@
          sizing=Task { [weak self] in
              for save in new {
                  // Without an answer nothing stands there. Asking again and again would not help.
@@ -150,7 +147,7 @@ index 3371a24..9929694 100644
                  self?.know(bytes,save)
              }
          }
-@@ -240,14 +240,14 @@ extension Model {
+@@ -240,14 +240,14 @@
                  guard let place=try self?.makeFolder() else{return}
                  folder=place
                  let zip=place.appendingPathComponent("shared.zip"),files=place.appendingPathComponent("files",isDirectory:true)
@@ -167,11 +164,9 @@ index 3371a24..9929694 100644
                  let slots=try await aside(.userInitiated) {()throws->[SharedSlot] in
                      let slots=try SharedSaves.unpack(zip,game:game,to:files)
                      try? FileManager.default.removeItem(at:zip)
-diff --git a/App/Editors/EditorEngine.swift b/App/Editors/EditorEngine.swift
-index 28ea2f4..2990cb5 100644
---- a/App/Editors/EditorEngine.swift
-+++ b/App/Editors/EditorEngine.swift
-@@ -128,6 +128,12 @@ struct EditorTrouble: LocalizedError {
+--- a/App/Editors/EditorEngine.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/App/Editors/EditorEngine.swift	2027-01-01 06:53:57.379477837 +0000
+@@ -128,6 +128,12 @@
          self.web = web
          self.server = server
          life += 1
@@ -184,11 +179,8 @@ index 28ea2f4..2990cb5 100644
          guard let page = URL(string: EditorFileServer.address("index.html")) else { return }
          try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, Error>) in
              waiting = next
-diff --git a/App/FakePS5.swift b/App/FakePS5.swift
-new file mode 100644
-index 0000000..6ed0b24
---- /dev/null
-+++ b/App/FakePS5.swift
+--- a/App/FakePS5.swift	1970-01-01 00:00:00.000000000 +0000
++++ b/App/FakePS5.swift	2027-01-01 06:53:57.379557336 +0000
 @@ -0,0 +1,246 @@
 +import Foundation
 +#if canImport(CryptoKit)
@@ -436,23 +428,19 @@ index 0000000..6ed0b24
 +    defer { socket.close() }
 +    return socket.port
 +}
-diff --git a/App/GamesPage.swift b/App/GamesPage.swift
-index 806d978..8ef17d2 100644
---- a/App/GamesPage.swift
-+++ b/App/GamesPage.swift
-@@ -299,6 +299,7 @@ struct GamesPage:View {
+--- a/App/GamesPage.swift	2027-01-01 06:51:57.000000000 +0000
++++ b/App/GamesPage.swift	2027-01-01 06:55:26.944350492 +0000
+@@ -311,6 +311,7 @@
          }
          .task {await model.forgetRemovedFolders();model.refreshLibrary()}
          .task {await regions.read()}
 +        .onReceive(NotificationCenter.default.publisher(for:.init("uiSelect"))) {_ in picking=true;picked=Set(all.filter{["PPSA21705","PPSA14251"].contains($0.id)}.flatMap(\.tops).map(\.id))}
-         .onChange(of:model.busy) {_,busy in if busy {picked=[]}}
+         .onChange(of:model.asked) {_,_ in picked=[]}
          .onChange(of:coversOn,initial:true) {_,on in pull.hasCovers=on}
          .onAppear {pull.refresh={covers in await lookAgain(covers)}}
-diff --git a/App/Looks.swift b/App/Looks.swift
-index 2b1bb3e..3f8249c 100644
---- a/App/Looks.swift
-+++ b/App/Looks.swift
-@@ -118,7 +118,7 @@ struct Looks: Codable, Equatable {
+--- a/App/Looks.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/App/Looks.swift	2027-01-01 06:53:57.379740313 +0000
+@@ -118,7 +118,7 @@
      }
  
      private static let key = "looks"
@@ -461,11 +449,9 @@ index 2b1bb3e..3f8249c 100644
      func keep() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: Self.key) }
  }
  
-diff --git a/App/Model/Model.swift b/App/Model/Model.swift
-index f5db432..2bb416b 100644
---- a/App/Model/Model.swift
-+++ b/App/Model/Model.swift
-@@ -212,6 +212,7 @@ import GarlicCore
+--- a/App/Model/Model.swift	2027-01-01 06:51:05.000000000 +0000
++++ b/App/Model/Model.swift	2027-01-01 06:53:57.379783545 +0000
+@@ -242,6 +242,7 @@
          let saved = SavedSignIn.load()
          signIn = saved
          garlic = GarlicSaves(signIn: saved)
@@ -473,9 +459,7 @@ index f5db432..2bb416b 100644
          try? Disk.makeFolder(home)
          // Nothing in there was ever the only copy.
          let left = TempFiles.all(home, but: [CloudStore.used(home)].compactMap { $0 }, start: true)
-@@ -222,8 +223,9 @@ import GarlicCore
-         openAccounts()
-         openUsers()
+@@ -255,6 +256,7 @@
          downloads = PS5Transfers.downloads(in: downloadsFolder)
          LastCopied.keep(downloads)
          library.load(from: home)
@@ -483,11 +467,9 @@ index f5db432..2bb416b 100644
          library.objectWillChange.sink { [weak self] in self?.gamesCache = nil }.store(in: &watching)
          GameRegions.shared.objectWillChange.sink { [weak self] in self?.gamesCache = nil }.store(in: &watching)
          NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: DispatchQueue.main).sink { [weak self] _ in self?.watchForPS5() }.store(in: &watching)
-diff --git a/App/Model/ModelConsoles.swift b/App/Model/ModelConsoles.swift
-index c27a6d9..9eef6d7 100644
---- a/App/Model/ModelConsoles.swift
-+++ b/App/Model/ModelConsoles.swift
-@@ -50,7 +50,7 @@ extension Model {
+--- a/App/Model/ModelConsoles.swift	2027-01-01 06:51:57.000000000 +0000
++++ b/App/Model/ModelConsoles.swift	2027-01-01 06:53:57.379831916 +0000
+@@ -50,7 +50,7 @@
      // MARK: What the PS5 told
  
      /// An upload needs the PS5's own list. The app gets it with every download.
@@ -496,11 +478,9 @@ index c27a6d9..9eef6d7 100644
  
      /// The games with saves on the PS5, from the last time it was connected.
      var gamesOnPS5: [String] { lastHost.flatMap { knownGames[$0] } ?? [] }
-diff --git a/App/Model/ModelLog.swift b/App/Model/ModelLog.swift
-index f7c56dc..2b8ca1e 100644
---- a/App/Model/ModelLog.swift
-+++ b/App/Model/ModelLog.swift
-@@ -24,6 +24,7 @@ extension Model {
+--- a/App/Model/ModelLog.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/App/Model/ModelLog.swift	2027-01-01 06:53:57.379866878 +0000
+@@ -24,6 +24,7 @@
          guard !words.isEmpty, logLines.last.map({ $0.topic != topic || $0.words != words }) ?? true else { return }
          let line = LogLine(date: Date(), topic: topic, words: words, detail: detail.map(hidingPeople), problem: problem ? true : nil)
          logLines.append(line)
@@ -508,11 +488,9 @@ index f7c56dc..2b8ca1e 100644
          if busy, topic != "PS5" {
              workLines.append(line)
              if workLines.count > 400 { workLines.removeFirst(100) }
-diff --git a/App/PS5Transfers.swift b/App/PS5Transfers.swift
-index e66f0d1..3570877 100644
---- a/App/PS5Transfers.swift
-+++ b/App/PS5Transfers.swift
-@@ -48,6 +48,7 @@ struct PS5File: Codable, Identifiable, Sendable {
+--- a/App/PS5Transfers.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/App/PS5Transfers.swift	2027-01-01 06:53:57.379909376 +0000
+@@ -48,6 +48,7 @@
  /// Looks for PS5s on this network.
  enum PS5Finder {
      static func find(only ip: String? = nil, first last: String? = nil, patience: TimeInterval = 3) async throws -> [NearbyPS5] {
@@ -520,7 +498,7 @@ index e66f0d1..3570877 100644
          var only: UInt32?
          if let ip {
              only = LinkNetwork.parse(ip)
-@@ -181,10 +182,10 @@ enum PS5Transfers {
+@@ -181,10 +182,10 @@
          let doors: LinkPorch
          /// This iPad still has the same address, so the PS5 does not have to be asked once more.
          /// On its Data Transfer screen it might not even answer.
@@ -533,7 +511,7 @@ index e66f0d1..3570877 100644
          do {
              try Task.checkCancellation()
              try doors.open()
-@@ -202,7 +203,7 @@ enum PS5Transfers {
+@@ -202,7 +203,7 @@
                            report: @escaping Report, progress: @escaping TransferProgress) async throws {
          let place: Place
          do {
@@ -542,7 +520,7 @@ index e66f0d1..3570877 100644
          } catch {
              await porch?.doors.shut()
              throw error
-@@ -231,6 +232,7 @@ enum PS5Transfers {
+@@ -231,6 +232,7 @@
  
      /// The PS5 must still be the one that was paired, also when its address went to another one.
      static func meet(_ console: NearbyPS5) async throws -> Place {
@@ -550,11 +528,9 @@ index e66f0d1..3570877 100644
          guard let address = LinkNetwork.parse(console.address) else { throw GarlicError.told("Your PS5 was not found on the network.") }
          let route = try LinkNetwork.route(to: address)
          guard let found = try await LinkFinder().find(only: address).first else { throw GarlicError.told("Your PS5 does not answer. Check that it is on and on the same network.") }
-diff --git a/App/PS5Windows.swift b/App/PS5Windows.swift
-index 2b34534..10156f6 100644
---- a/App/PS5Windows.swift
-+++ b/App/PS5Windows.swift
-@@ -254,6 +254,7 @@ struct GetWindow: View {
+--- a/App/PS5Windows.swift	2027-01-01 06:51:57.000000000 +0000
++++ b/App/PS5Windows.swift	2027-01-01 06:53:57.379976594 +0000
+@@ -254,6 +254,7 @@
          .onChange(of: model.downloadEntries.map(\.id), initial: true) { _, ids in entriesChanged(ids) }
          .onChange(of: model.getPhase, initial: true) { _, phase in if phase == .arrived { tickFirst() } }
          .modifier(WindowSize(wide: model.getPhase == .choosing))
@@ -562,11 +538,9 @@ index 2b34534..10156f6 100644
          .onAppear { model.lookNow() }
          .task { await model.followNumbers() }
      }
-diff --git a/App/PullToRefresh.swift b/App/PullToRefresh.swift
-index 5918253..128b6c3 100644
---- a/App/PullToRefresh.swift
-+++ b/App/PullToRefresh.swift
-@@ -5,7 +5,7 @@ import UIKit
+--- a/App/PullToRefresh.swift	2027-01-01 04:47:12.000000000 +0000
++++ b/App/PullToRefresh.swift	2027-01-01 06:53:57.380060455 +0000
+@@ -5,7 +5,7 @@
  @MainActor final class PullStore: ObservableObject {
      enum Stage: Equatable { case idle, pull, saves, covers, working, done(String) }
  
@@ -575,7 +549,7 @@ index 5918253..128b6c3 100644
      /// How far the page is pulled down.
      @Published private(set) var gap: CGFloat = 0
      /// How far the page is scrolled, and where it has to go back to when it opens.
-@@ -22,6 +22,7 @@ import UIKit
+@@ -22,6 +22,7 @@
          for _ in 0..<3 {
              guard let scroll, !isAtTop else { return }
              let goal = max(-scroll.adjustedContentInset.top, scroll.contentOffset.y - distance())
@@ -583,42 +557,36 @@ index 5918253..128b6c3 100644
              scroll.contentOffset.y = goal
              try? await Task.sleep(nanoseconds: 32_000_000)
              if abs(scroll.contentOffset.y - goal) < 2 { return }
-@@ -50,6 +51,7 @@ import UIKit
+@@ -121,6 +122,7 @@
      func released() {
          guard !busy, stage == .saves || stage == .covers else { return }
          let covers = stage == .covers
 +        if UICheckSeed.active { Chain.note("pulled, covers: \(covers)") }
          busy = true
-         withAnimation(.snappy) { stage = .working }
+         withAnimation(Motion.glide) { stage = .working }
          Task {
-diff --git a/App/RegionWindow.swift b/App/RegionWindow.swift
-index e048608..353d8a6 100644
---- a/App/RegionWindow.swift
-+++ b/App/RegionWindow.swift
-@@ -271,6 +271,6 @@ struct RegionWindow:View {
-         .background(look.raised.ignoresSafeArea()).modifier(WindowSize(wide: true))
-         .onAppear {if gameID.isEmpty,let first=games.first(where:{$0.id==start}) ?? games.first {choose(first)}}
-         .onChange(of:picked) {_,_ in suggestAccount()}
--        .task {await check.run();pickVersion()}
-+        .task {if !UICheckSeed.active {await check.run()};pickVersion()}
+--- a/App/RegionWindow.swift	2027-01-01 06:34:18.000000000 +0000
++++ b/App/RegionWindow.swift	2027-01-01 06:55:26.944868688 +0000
+@@ -285,6 +285,6 @@
+         .onAppear { if gameID.isEmpty, let first = games.first(where: { $0.id == start }) ?? games.first { choose(first) } }
+         .onDisappear { model.pickingFiles = false }
+         .onChange(of: picked) { _, _ in suggest() }
+-        .task { await check.run() }
++        .task { if !UICheckSeed.active { await check.run() } }
      }
  }
-diff --git a/App/Resources/PS5Regions.tsv b/App/Resources/PS5Regions.tsv
-index 799b6ee..0d7facf 100644
---- a/App/Resources/PS5Regions.tsv
-+++ b/App/Resources/PS5Regions.tsv
-@@ -17542,3 +17542,6 @@ PPSA40948	10003729	JP	Don't Be Afraid
+--- a/App/Resources/PS5Regions.tsv	2027-01-01 00:08:01.000000000 +0000
++++ b/App/Resources/PS5Regions.tsv	2027-01-01 06:53:57.380982496 +0000
+@@ -17542,3 +17542,6 @@
  PPSA41016	10017216	JP	ORDER 13
  PPSA41320	234377	EU	Yooka-Laylee and the Impossible Lair: Definitive Edition
  PPSA41324	234377	US	Yooka-Laylee and the Impossible Lair: Definitive Edition
 +
 +PPSA12345	99999999	US	Unknown Game
 +PPSA12346	99999999	EU	Unknown Game
-diff --git a/App/Secrets.swift b/App/Secrets.swift
-index 929b345..989f63d 100644
---- a/App/Secrets.swift
-+++ b/App/Secrets.swift
-@@ -33,7 +33,7 @@ struct Secrets {
+--- a/App/Secrets.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/App/Secrets.swift	2027-01-01 06:53:57.381671194 +0000
+@@ -33,7 +33,7 @@
  enum SavedSignIn {
      private static let secrets = Secrets(service: "com.moolynx.garlictransfer.garlicsaves")
  
@@ -627,7 +595,7 @@ index 929b345..989f63d 100644
      static func keep(_ signIn: SignIn) throws { try secrets.keep(JSONEncoder().encode(signIn), as: "sign-in") }
      static func forget() throws { try secrets.forget("sign-in") }
  }
-@@ -46,7 +46,8 @@ enum Pairings {
+@@ -46,7 +46,8 @@
      private static var known: [String: Data] = [:]
  
      static func load(_ host: String) -> Data? {
@@ -637,24 +605,9 @@ index 929b345..989f63d 100644
              let host = host.lowercased()
              if let secret = known[host] { return secret }
              guard let secret = secrets[host], secret.count == 32 else { return nil }
-diff --git a/App/UploadWindow.swift b/App/UploadWindow.swift
-index 3691901..f628acd 100644
---- a/App/UploadWindow.swift
-+++ b/App/UploadWindow.swift
-@@ -19,7 +19,7 @@ import GarlicCore
-     /// The game whose versions are listed again after one was picked.
-     @State private var changing: String?
-     /// The button was pressed, and edited saves are being encrypted.
--    @State private var preparing = false
-+    @State private var preparing = UICheckSeed.screen == "getting"
-     /// How often it went on after an interruption.
-     @State private var again = 0
-     @State private var lookingAtPS5 = false
-diff --git a/App/WorkProgressStore.swift b/App/WorkProgressStore.swift
-index d66439c..70eecff 100644
---- a/App/WorkProgressStore.swift
-+++ b/App/WorkProgressStore.swift
-@@ -57,7 +57,7 @@ import GarlicCore
+--- a/App/WorkProgressStore.swift	2027-01-01 06:49:52.000000000 +0000
++++ b/App/WorkProgressStore.swift	2027-01-01 06:53:57.381930494 +0000
+@@ -61,7 +61,7 @@
      private var order:[UUID]=[]
      private var highest=0.0
      /// What happened to each job, for Details. It stays after the work is over, until something else begins.
@@ -662,12 +615,10 @@ index d66439c..70eecff 100644
 +    var traces:[UUID:WorkTrace]=[:]
      private var ticker:Task<Void,Never>?
  
-     func begin(_ value:Kind,subject name:String="",total count:Int=1) {
-diff --git a/Sources/GarlicCore/Files/CloudFile.swift b/Sources/GarlicCore/Files/CloudFile.swift
-index 80010b5..f1eeaa4 100644
---- a/Sources/GarlicCore/Files/CloudFile.swift
-+++ b/Sources/GarlicCore/Files/CloudFile.swift
-@@ -12,7 +12,7 @@ public enum CloudFile {
+     /// Files are made ready, and nothing else runs.
+--- a/Sources/GarlicCore/Files/CloudFile.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/Sources/GarlicCore/Files/CloudFile.swift	2027-01-01 06:53:57.381984647 +0000
+@@ -12,7 +12,7 @@
      /// GarlicSaves takes no more than this.
      public static let largest: Int64 = 25_000_000_000
      /// It takes them in parts of this size.
@@ -676,11 +627,9 @@ index 80010b5..f1eeaa4 100644
      static let mark = Data("GS1!".utf8)
      static let longestHead = 1024 * 1024
  
-diff --git a/Sources/GarlicCore/Service/GarlicSaves.swift b/Sources/GarlicCore/Service/GarlicSaves.swift
-index 4dfc01e..cb1b0a9 100644
---- a/Sources/GarlicCore/Service/GarlicSaves.swift
-+++ b/Sources/GarlicCore/Service/GarlicSaves.swift
-@@ -10,7 +10,7 @@ public enum Operation: String, Codable, CaseIterable, Sendable { case decrypt, e
+--- a/Sources/GarlicCore/Service/GarlicSaves.swift	2027-01-01 00:08:01.000000000 +0000
++++ b/Sources/GarlicCore/Service/GarlicSaves.swift	2027-01-01 06:53:57.382042355 +0000
+@@ -10,7 +10,7 @@
  
  /// The connection to garlicsaves.com. What it can do is in the files next to this one.
  public final class GarlicSaves: @unchecked Sendable {
@@ -689,11 +638,9 @@ index 4dfc01e..cb1b0a9 100644
      /// Larger files are not worth a try.
      public static let largestSave = 11_000_000_000
  
-diff --git a/project.yml b/project.yml
-index 1b8da4d..8ce95e0 100644
---- a/project.yml
-+++ b/project.yml
-@@ -32,10 +32,12 @@ targets:
+--- a/project.yml	2027-01-01 04:47:12.000000000 +0000
++++ b/project.yml	2027-01-01 06:53:57.382099588 +0000
+@@ -32,10 +32,12 @@
          GarlicBuildNumber: $(CURRENT_PROJECT_VERSION)
          LSApplicationCategoryType: public.app-category.utilities
          UILaunchScreen: {}
@@ -707,7 +654,7 @@ index 1b8da4d..8ce95e0 100644
          UIApplicationSupportsIndirectInputEvents: true
          NSLocalNetworkUsageDescription: To find your PS5 and copy saves to it and from it.
          # Work that goes on after somebody leaves the app.
-@@ -54,3 +56,30 @@ targets:
+@@ -54,3 +56,30 @@
        GENERATE_INFOPLIST_FILE: NO
        # The person who installs the app signs it.
        CODE_SIGNING_ALLOWED: NO

@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         part: PARTS
-        mac: [macos-26, macos-26-intel]
+        mac: [macos-26]
     steps:
       # Both kinds of Mac are asked for. The first one that is free does the work, and a fast one goes first.
       - name: Is another Mac doing this already?
