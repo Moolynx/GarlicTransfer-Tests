@@ -37,7 +37,7 @@ export const editor = {
     ] },
     { name: "Gear", area: "Hero", icon: "shield", controls: [
       { id: "add-gear", name: "Add All Gear", kind: "action", detail: "Everything the hero does not have", do: [{ run: "repair-all" }] },
-      ...["worn", "bag"].map((id) => ({ id, name: { worn: "Worn", bag: "In the Bag" }[id], kind: "table", detail: { worn: "Take it off in the game to delete it" }[id], help: "Only for this test.", rows: { script: id }, delete: id === "bag", columns: [
+      ...["worn", "bag"].map((id) => ({ id, name: { worn: "Worn", bag: "In the Bag" }[id], kind: "table", detail: { worn: "Take it off in the game to delete it" }[id], help: "Only for this test.", rows: { script: id }, delete: id === "bag", untestedDelete: id === "bag", columns: [
         { id: "piece", name: "Item", ...(id === "worn" ? { kind: "choice", options: "script" } : { kind: "info" }), at: { script: "piece" } },
         { id: "quality", name: "Quality", kind: "choice", options: "script", at: { script: "quality" } },
         { id: "level", name: "Level", kind: "number", min: 1, max: 99, game: [1, 13], all: true, allName: "Max Level", at: { script: "level" } },
@@ -45,6 +45,7 @@ export const editor = {
         { id: "gems", name: "Gems", kind: "info", line: true, at: { script: "gems" } },
         { id: "gem", name: "Gem 1", kind: "choice", list: "items", at: { script: "gem" } },
       ] })),
+      { id: "shop", name: "In the Shop", kind: "table", when: { script: "shop-open" }, why: "Only after the tournament", rows: { script: "shop" }, columns: [{ id: "piece", name: "Item", kind: "info", at: { script: "piece" } }] },
     ] },
     { name: "Recipes", area: "Hero", icon: "book", controls: [{ id: "recipes", name: "Known", kind: "table", rows: { script: "recipes" }, add: true, delete: true, once: true, columns: [{ id: "recipe", name: "Recipe", kind: "choice", list: "items", at: { script: "recipe" } }] }] },
     { name: "Collection", area: "Hero", icon: "ship", controls: [{ id: "looks", name: "Not in Use", kind: "table", rows: { script: "looks" }, delete: true, columns: [{ id: "look", name: "Item", kind: "info", at: { script: "look" } }, { id: "sort", name: "Type", kind: "info", at: { script: "sort" } }] }] },
@@ -94,6 +95,7 @@ export const script = {
   },
   options(m, name) { if (name === "piece") return script.list("items").slice(0, 30); return [{ value: 1, name: "Poor" }, { value: 2, name: "Good" }, { value: 3, name: "Excellent" }]; },
   rows(m, name, outer) {
+    if (name === "shop") return [];
     if (name === "items") return m.items.map((x) => ({ id: x.id, ...(x.id === 0 ? { delete: false } : x.id === 1 ? { delete: "This belongs to a quest that may not finish." } : {}) }));
     if (name === "worn" || name === "bag") return Object.keys(m.gear).filter((k) => (m.gear[k].n < 4) === (name === "worn")).map((id) => ({ id }));
     if (name === "recipes") return m.recipes.map((x) => ({ id: "r" + x }));

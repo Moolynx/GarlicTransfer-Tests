@@ -223,19 +223,15 @@ final class UICheckDelegate:NSObject,UIApplicationDelegate {
     }
 }
 
-/// Writes down how wide the window in front is while it changes its size, so that a test can tell a glide from a jump.
+/// Writes down how large the window in front is, so that a test can tell whether all of them are the same.
 @MainActor enum WindowWatch {
-    static func look(_ words:String) {
+    static func size() {
         guard UICheckSeed.active else{return}
         Task {
-            var seen:[String]=[];let start=Date()
-            while Date().timeIntervalSince(start)<2 {
-                if let window=UIApplication.shared.connectedScenes.compactMap({$0 as? UIWindowScene}).first?.keyWindow,let view=window.rootViewController?.presentedViewController?.view,let now=view.layer.presentation(),let all=window.layer.presentation() {
-                    let wide="\(Int(now.convert(now.bounds,to:all).width))";if seen.last != wide {seen.append(wide)}
-                }
-                try? await Task.sleep(nanoseconds:8_000_000)
-            }
-            Chain.note("window in \(words): "+seen.joined(separator:", "))
+            try? await Task.sleep(nanoseconds:1_500_000_000)
+            var top=UIApplication.shared.connectedScenes.compactMap({$0 as? UIWindowScene}).first?.keyWindow?.rootViewController?.presentedViewController
+            while let next=top?.presentedViewController {top=next}
+            if let view=top?.view {Chain.note("WINDOW \(UICheckSeed.screen) \(Int(view.bounds.width)) x \(Int(view.bounds.height))")}
         }
     }
 }

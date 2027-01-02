@@ -13,10 +13,12 @@ The branches called `compile` and `temp-…` come from single runs and can be de
 | `scripts/try.sh` | Compiles the project as it is in the folder, on a Mac of this repository. |
 | `scripts/tap.sh PART…` | Starts tap tests on a simulated iPad, with the project as it is in the folder. `TESTS1="testSelect testList"` says what part `touch1` runs, and so on up to `touch5`. |
 | `scripts/waitshots.sh "2026-12-26 08:00" PART…` | Waits for results newer than that time (UTC) and unpacks pictures and notes to `/tmp/x<part>`. |
+| `scripts/fetchshots.sh PART…` | Gets what is there by now, without waiting. The time of the start is in `/tmp/tapstart`. |
+| `scripts/uistate.sh` | What the Macs of the newest run are doing. |
 | `scripts/notes.sh "2026-12-26 08:00" PART…` | Shows at once what the parts have noted so far, without waiting. |
 | `scripts/now.sh "2026-12-26 08:00" PART…` | The same with the pictures, and every note. `N=90` shows the last 90 lines. |
 | `scripts/mkhooks.sh` | Writes `uitest/hooks.patch` again from two copies of the app, one of them with the hooks. |
-| `scripts/moves.sh PART TEST OUT.jpg WORDS SECONDS` | From the video of a test: the frames in which something moves, from a mark on. `testMotion`, `testCorner` and `testGlide` are filmed. |
+| `scripts/moves.sh PART TEST OUT.jpg WORDS SECONDS` | From the video of a test: the frames in which something moves, from a mark on. `testMotion`, `testCorner` and `testOpen` are filmed. |
 | `scripts/frames.sh PART TEST OUT.jpg WORDS` | The same with every frame, a few for each second. |
 | `scripts/see.sh` | Shows how far the last run is. |
 | `scripts/fresh.sh MINUTES PART…` | Waits for results newer than the last push, unpacks them to `/tmp/z<part>` and shows what a test missed. |

@@ -862,13 +862,43 @@ final class TouchCheck:XCTestCase {
         mark("question");tap("Trosky region, day 12",wait:4);Thread.sleep(forTimeInterval:2);mark("question goes");answer("Don't Save");Thread.sleep(forTimeInterval:2)
         launch("covers",["-chain"]);tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);Thread.sleep(forTimeInterval:2);mark("connect");tap("Connect",wait:20);allow();has("Pick Your Games",wait:60);Thread.sleep(forTimeInterval:3)
     }
-    /// The window of an import changes its size between its steps.
-    func testGlide() {
-        launch("covers",["-chain"]);tap("Get Saves",wait:90);_=starts("Import from PS5",wait:30);Thread.sleep(forTimeInterval:2);mark("connect");tap("Connect",wait:20);allow();has("Pick Your Games",wait:60);Thread.sleep(forTimeInterval:3)
-        let games=app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH 'PPSA12345'"));_=games.firstMatch.waitForExistence(timeout:15)
-        games.allElementsBoundByIndex.filter{$0.frame.real}.last?.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap();Thread.sleep(forTimeInterval:1);mark("import")
-        app.buttons.matching(NSPredicate(format:"label == 'Import'")).allElementsBoundByIndex.filter{$0.isEnabled && $0.isHittable}.last?.tap();has("Imported just now",wait:60);Thread.sleep(forTimeInterval:3)
-        mark("question");tapWide("Disconnect",last:true);Thread.sleep(forTimeInterval:3);mark("cancel");answer("Cancel");Thread.sleep(forTimeInterval:2)
+    /// A game opens out of its cover and closes back into it.
+    func testOpen() {
+        launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8);corner("before")
+        mark("there");kingdom.tap();Thread.sleep(forTimeInterval:2.5);has("Trosky region, day 12",wait:5);shot("o1-game",after:0.3);mark("back");tap("Games",wait:6);Thread.sleep(forTimeInterval:2);corner("after");shot("o2-covers",after:0.3)
+        // Twice, quickly.
+        kingdom.tap();tap("Games",wait:3);Thread.sleep(forTimeInterval:2);corner("after a quick one");shot("o3-quick",after:0.3)
+        launch("covers",["-gamesAsList","YES"]);has("Kingdom Come",wait:60);Thread.sleep(forTimeInterval:5);shot("o4-list",after:0.3)
+        mark("list there");kingdomRow();Thread.sleep(forTimeInterval:2.5);mark("list back");tap("Games",wait:6);Thread.sleep(forTimeInterval:2);shot("o5-list",after:0.3);has("Last Saved",wait:4)
+        mark("last cover");app.swipeUp();Thread.sleep(forTimeInterval:1.5);shot("o6-low",after:0.3)
+    }
+    /// Every window has the same size. The app writes down how large each one is.
+    func testSameSize() {
+        pictures(["connecting","pick","copying","arrived","sendnow","getting","work","stepsmany","sent","community","region","restore","encrypt","facts","paused"],[],"sz",wait:7)
+    }
+    /// The search in the box with the files of a save stays open when the keyboard comes.
+    func testBox() {
+        editor();_=starts("Wedding Crashers",wait:6);Thread.sleep(forTimeInterval:2);shot("bx1-open")
+        let field=app.textFields.allElementsBoundByIndex.last{$0.isHittable};if let field {field.tap();note("tapped "+field.label)} else {note("NO SEARCH in the box")}
+        Thread.sleep(forTimeInterval:2);keyboard2();shot("bx2-keyboard",after:0.5);has("Newest",wait:3);app.typeText("jaunt");Thread.sleep(forTimeInterval:2);shot("bx3-found",after:0.5);has("The Jaunt",wait:5)
+        let typed=app.textFields.allElementsBoundByIndex.last{$0.isHittable};note("search "+(typed.map{"is there, says \($0.value as? String ?? "")"} ?? "IS NOT TO BE SEEN"));let keys=app.keyboards.firstMatch.frame.minY
+        if let one=flat().first(where:{$0.elementType == .button && $0.label.contains("The Jaunt") && $0.frame.real && $0.frame.minY>230 && $0.frame.maxY<keys-15}) {press(at:CGPoint(x:one.frame.midX,y:one.frame.midY));Thread.sleep(forTimeInterval:3);shot("bx4-chosen",after:0.5)} else {note("NO FILE found")}
+        // A choice low on the page, with the keyboard.
+        _=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);app.swipeUp();Thread.sleep(forTimeInterval:1);tap("Weapon",wait:4);Thread.sleep(forTimeInterval:1.5);let search=app.textFields["Search"].firstMatch
+        if search.waitForExistence(timeout:4) {search.tap();Thread.sleep(forTimeInterval:1.5);keyboard2();app.typeText("Bow");Thread.sleep(forTimeInterval:1.5);shot("bx5-choice",after:0.5);has("Silver Bow 3",wait:3)} else {note("NO SEARCH in the choice")}
+    }
+    /// A save that is ready to upload stays ready when only the dates of its files change. A real change counts.
+    func testTouched() {
+        launch("covers",["-chain"]);tap("Get Saves",wait:120);getAll("tc0-decrypting");put([0xA2,0x30,0,0],[0x9F,0x86,0x01,0]);leave()
+        _=starts("PPSA12345",wait:10);Thread.sleep(forTimeInterval:4);has("1 file changed",wait:8);menu(0);tap("Export",wait:5);answer("Encrypted Save",wait:4)
+        let share=app.otherElements["ActivityListView"].firstMatch;note(share.waitForExistence(timeout:90) ? "ok the share sheet came" : "NO SHARE SHEET");app.coordinate(withNormalizedOffset:CGVector(dx:0.03,dy:0.5)).tap();Thread.sleep(forTimeInterval:3)
+        has("ready to upload",wait:8);dates("ready");shot("tc1-ready")
+        if let root=documents()?.appendingPathComponent("Decrypted"),let name=files("Decrypted").first(where:{$0.contains("sdimg_playline0") && $0.hasSuffix("slot.bin")}) {
+            let path=root.appendingPathComponent(name).path;do {try FileManager.default.setAttributes([.modificationDate:Date()],ofItemAtPath:path);note("ok touched")} catch {note("CANNOT TOUCH \(error)")}
+        } else {note("NO FILE to touch")}
+        leave();dates("touched");has("ready to upload",wait:5);hasNot("1 file changed");shot("tc2-touched")
+        app.terminate();launch("covers",["-chain","-keep"]);_=starts("PPSA12345",wait:60);Thread.sleep(forTimeInterval:4);has("ready to upload",wait:5);hasNot("1 file changed")
+        put([0x9F,0x86,0x01,0],[1,2,3,4]);leave();has("1 file changed",wait:8);shot("tc3-changed")
     }
     /// The covers that are on the screen, from the top left.
     func covers()->[(String,CGRect)] {
@@ -883,22 +913,28 @@ final class TouchCheck:XCTestCase {
         launch("covers");has("Kingdom Come",wait:90);Thread.sleep(forTimeInterval:8);corner("at first")
         let page=app.scrollViews.firstMatch;page.pinch(withScale:2.2,velocity:1.5);Thread.sleep(forTimeInterval:2);corner("larger")
         app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.8)).press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.32)));Thread.sleep(forTimeInterval:2);corner("scrolled");shot("z1-scrolled")
-        mark("pinch together");page.pinch(withScale:0.6,velocity:-0.6);Thread.sleep(forTimeInterval:2);corner("pinched together");shot("z2-together")
-        mark("pinch apart");page.pinch(withScale:1.7,velocity:0.6);Thread.sleep(forTimeInterval:2);corner("pulled apart");shot("z3-apart")
+        mark("pinch together");page.pinch(withScale:0.35,velocity:-0.5);Thread.sleep(forTimeInterval:2);corner("pinched together");shot("z2-together")
+        mark("pinch apart");page.pinch(withScale:3,velocity:0.8);Thread.sleep(forTimeInterval:2);corner("pulled apart");shot("z3-apart")
         mark("key");app.typeKey("-",modifierFlags:.command);Thread.sleep(forTimeInterval:1.5);corner("one key smaller");app.typeKey("+",modifierFlags:.command);Thread.sleep(forTimeInterval:1.5);corner("one key larger");shot("z4-keys")
         mark("list");tap("Sort",wait:5);shot("z5-sort",after:1)
     }
     func away2() {press(at:CGPoint(x:app.frame.width*0.31,y:68));Thread.sleep(forTimeInterval:1.5);note(app.keyboards.count==0 ? "ok keyboard closed" : "KEYBOARD STILL THERE")}
     /// What came with 1.6.0 at the end: labels, the buttons of short lists, the number of gems, and headings that open and close.
+    /// A list with a page of its own. Its row also has a button for help, so the tap goes to the right of it.
+    func list(_ name:String) {
+        guard let one=flat().last(where:{$0.label.hasPrefix(name) && $0.frame.real && $0.frame.minX>app.frame.width*0.2})?.frame else{note("NO LIST "+name);return}
+        press(at:CGPoint(x:app.frame.width*0.85,y:one.midY));note("opened the list "+name);Thread.sleep(forTimeInterval:2)
+    }
     func testNew() {
         editor();for one in ["Undo","Redo","Save"] {hasNot(one)};has("Not Tested",wait:3);shot("v1-quick",after:0.5)
-        _=starts("Gear",wait:4);Thread.sleep(forTimeInterval:2);shot("v2-gear");all(["Worn","Max Level","Take it off in the game","In the Bag"]);has("Critical Chance 60, 1 Gem",wait:3);hasNot("Weight 21")
+        _=starts("Gear",wait:4);Thread.sleep(forTimeInterval:2);shot("v2-gear");all(["Worn","Take it off in the game","In the Bag","In the Shop","Only after the tournament"]);hasNot("Critical Chance 60, 1 Gem");list("Worn");shot("v2b-worn");has("Max Level",wait:3);has("Critical Chance 60, 1 Gem",wait:3);hasNot("Weight 21")
         open(box:"Level");shot("v3-open",after:0.5);side(false);expect("level","12",typed("Level"));away2();expect("level","12",words("Level"));all(["Undo","Redo","Save 1 Change"]);shot("v4-changed",after:0.5)
         tap("Max Level",wait:4);Thread.sleep(forTimeInterval:1.5);expect("max level","13",words("Level"));shot("v5-max")
         undo();undo();has("Redo",wait:2);hasNot("Save 1 Change");shot("v6-undone",after:0.5)
         let piece=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, Iron Axe'")).firstMatch;if piece.waitForExistence(timeout:4) {piece.tap()} else {note("NO PIECE")};Thread.sleep(forTimeInterval:1);tap("Item",wait:4);Thread.sleep(forTimeInterval:2);shot("v6b-options");all(["Search","Sort By","Filters","Weapons"])
         app.textFields["Search"].firstMatch.tap();keyboard2();app.typeText("Silver Bow");Thread.sleep(forTimeInterval:1);_=starts("Silver Bow",wait:4);Thread.sleep(forTimeInterval:1.5);shot("v6c-swapped");note(flat().contains{$0.label=="Silver Bow 3" && $0.elementType == .staticText} ? "ok the title follows" : "WRONG title");expect("level of the other piece","1",words("Level"));tap("Item",wait:4);Thread.sleep(forTimeInterval:2);app.textFields["Search"].firstMatch.tap();app.typeText("Iron Axe 2");Thread.sleep(forTimeInterval:1);_=starts("Iron Axe 2",wait:4);Thread.sleep(forTimeInterval:1.5);expect("level after swapping back","13",words("Level"));hasNot("Save 1 Change");shot("v6d-back");_=starts("Gear",wait:4);Thread.sleep(forTimeInterval:1)
-        _=starts("In the Bag",wait:4);Thread.sleep(forTimeInterval:2);shot("v7-bag");all(["Max Level","Sort By"]);let more=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, '")).firstMatch;if more.waitForExistence(timeout:4) {more.tap()} else {note("NO MORE")};shot("v8-piece",after:1.5);all(["Gem 1","Critical Chance"]);hasNot("Gems")
+        list("In the Bag");shot("v7-bag");all(["Max Level","Sort By"]);let more=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, '")).firstMatch;if more.waitForExistence(timeout:4) {more.tap()} else {note("NO MORE")};shot("v8-piece",after:1.5);all(["Gem 1","Critical Chance","Not Tested"]);hasNot("Gems")
+        app.swipeUp();Thread.sleep(forTimeInterval:1);shot("v8b-below");tap("Delete",wait:4);shot("v8c-delete",after:1);if app.buttons["Cancel"].firstMatch.exists {tap("Cancel",wait:3)} else {note("NO QUESTION before deleting")}
         _=starts("Collection",wait:4);Thread.sleep(forTimeInterval:2);shot("v9-closed");all(["Tattoos, 50","God Favours, 10"]);hasNot("Look 1")
         tap("Hair and Beards, 12",wait:4);Thread.sleep(forTimeInterval:1.5);has("Look 51",wait:3);shot("w1-open");tap("Hair and Beards, 12",wait:4);Thread.sleep(forTimeInterval:1.5);hasNot("Look 51")
         app.textFields["Search"].firstMatch.tap();keyboard2();app.typeText("Look 88\n");Thread.sleep(forTimeInterval:1.5);has("Look 88",wait:3);shot("w2-found")
@@ -925,8 +961,8 @@ final class TouchCheck:XCTestCase {
         editor();_=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1)
         open(box:"Gold");shot("d00-open",after:0.3);app.typeText("4321");expect("typed gold","4321",typed("Gold"));shot("d01-typed",after:0.3);away2();shot("d02-away",after:0.3);open(box:"Strength");app.typeText("250");away2();expect("gold","4,321",words("Gold"));open(box:"Agility");app.typeText("9");expect("the same key","9",typed("Agility"));app.typeText("5");expect("two keys","95",typed("Agility"));app.typeText(XCUIKeyboardKey.delete.rawValue);app.typeText(XCUIKeyboardKey.delete.rawValue);expect("empty","",typed("Agility"));app.typeText("12");away2();expect("agility","12",words("Agility"));open(box:"Agility");app.typeText(XCUIKeyboardKey.delete.rawValue);expect("one delete","",typed("Agility"));shot("d0-empty");away2();expect("agility again","12",words("Agility"))
         _=starts("Perks",wait:4);Thread.sleep(forTimeInterval:2);shot("d5-perks");app.switches["Perk 1"].firstMatch.tap();Thread.sleep(forTimeInterval:1.5);shot("d6-perk")
-        _=starts("World",wait:4);shot("d7-world",after:2);all(["Places","The Jaunt"]);if let one=flat().last(where:{$0.label=="By region" && $0.frame.real})?.frame {press(at:CGPoint(x:one.midX,y:one.midY))};Thread.sleep(forTimeInterval:2);shot("d8-tree");_=starts("Region A",wait:4);shot("d9-open",after:1.5)
-        _=starts("World",wait:4);Thread.sleep(forTimeInterval:1);_=starts("The Jaunt",wait:4);Thread.sleep(forTimeInterval:1);_=starts("Steps",wait:4);shot("e2-steps",after:2);has("Step 5",wait:4)
+        _=starts("World",wait:4);shot("d7-world",after:2);all(["Places","Quests"]);if let one=flat().last(where:{$0.label=="By region" && $0.frame.real})?.frame {press(at:CGPoint(x:one.midX,y:one.midY))};Thread.sleep(forTimeInterval:2);shot("d8-tree");_=starts("Region A",wait:4);shot("d9-open",after:1.5)
+        _=starts("World",wait:4);Thread.sleep(forTimeInterval:1);list("Quests");_=starts("The Jaunt",wait:4);Thread.sleep(forTimeInterval:1);_=starts("Steps",wait:4);shot("e2-steps",after:2);has("Step 5",wait:4)
         _=starts("Save ",wait:4);shot("e3-anyway",after:1.5);has("1 value is outside",wait:4);tap("Save",wait:4);Thread.sleep(forTimeInterval:3);shot("e4-saved");all(["Editor 1.3, beta"])
         _=starts("Wedding Crashers",wait:4);shot("e5-box",after:3);all(["Newest","Older","Other saves from this date","Laboratores"]);_=starts("The Jaunt",wait:4);shot("e6-older",after:1.5);away()
         tap("Advanced",wait:5);shot("e7-advanced",after:3);has("Byte order",wait:8)
