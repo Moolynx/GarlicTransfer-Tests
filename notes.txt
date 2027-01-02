@@ -1,0 +1,181 @@
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+HOT  65% 01:26:25
+1 ZipArchive.unpack(to:only:)  (in GarlicTransfer
+1 static SaveFolder.unpack(_:to:)  (in GarlicTransfer
+1 SaveShelves.open(_:_:folder:in:as:)  (in GarlicTransfer
+1 partial apply for closure #2 in CoverPicture.body.getter  (in GarlicTransfer
+1 partial apply for closure #2 in closure #1 in Model.fillShelves()  (in GarlicTransfer
+1 partial apply for closure #1 in Model.fillShelves()  (in GarlicTransfer
+1 Model.shelve(_:folder:)  (in GarlicTransfer
+1 Lane.run<A>(_:)  (in GarlicTransfer
+WAIT 01:26:25 load 556
+WAIT 01:26:36 load 522
+WAIT 01:26:46 load 479
+WAIT 01:26:56 load 434
+WAIT 01:27:06 load 399
+WAIT 01:27:17 load 367
+WAIT 01:27:27 load 340
+WAIT 01:27:37 load 322
+WAIT 01:27:47 load 304
+WAIT 01:27:57 load 280
+WAIT 01:28:08 load 256
+WAIT 01:28:18 load 232
+PS5 log Files: This should be exactly one decrypted save.
+PS5 engine started, 1
+PS5 symbols missing: []
+-[TouchCheck testEditMore] ok Wedding Crashers, 17 h 34 min
+-[TouchCheck testEditMore] tapped Trosky region, day 12
+-[TouchCheck testEditMore] ok Editor 1.3, beta
+-[TouchCheck testEditMore] tapped Hero
+HOT  68% 01:29:53
+-[TouchCheck testEditMore] box Gold was at 1062,380 wide 84, is at 1062,302 wide 172
+-[TouchCheck testEditMore] ok above the keyboard at 461
+-[TouchCheck testEditMore] ok typed gold is 4321
+-[TouchCheck testEditMore] ok keyboard closed
+-[TouchCheck testEditMore] box Strength was at 1062,540 wide 84, is at 1062,330 wide 172
+-[TouchCheck testEditMore] ok above the keyboard at 461
+-[TouchCheck testEditMore] ok keyboard closed
+-[TouchCheck testEditMore] ok gold is 4,321
+-[TouchCheck testEditMore] box Agility was at 1062,472 wide 84, is at 1062,330 wide 172
+-[TouchCheck testEditMore] ok above the keyboard at 461
+-[TouchCheck testEditMore] ok the same key is 9
+-[TouchCheck testEditMore] ok two keys is 95
+-[TouchCheck testEditMore] ok empty is 
+-[TouchCheck testEditMore] ok keyboard closed
+-[TouchCheck testEditMore] ok agility is 12
+-[TouchCheck testEditMore] box Agility was at 1062,408 wide 84, is at 1062,330 wide 172
+-[TouchCheck testEditMore] ok above the keyboard at 461
+-[TouchCheck testEditMore] ok one delete is 
+-[TouchCheck testEditMore] ok keyboard closed
+-[TouchCheck testEditMore] ok agility again is 12
+-[TouchCheck testEditMore] tapped Perks
+-[TouchCheck testEditMore] tapped World
+-[TouchCheck testEditMore] ok Places
+-[TouchCheck testEditMore] NOT SEEN The Jaunt
+-[TouchCheck testEditMore] tapped Region A
+-[TouchCheck testEditMore] tapped World
+-[TouchCheck testEditMore] MISSING The Jaunt
+-[TouchCheck testEditMore] MISSING Steps
+-[TouchCheck testEditMore] NOT SEEN Step 5
+-[TouchCheck testEditMore] tapped Save 
+-[TouchCheck testEditMore] ok 1 value is outside
+-[TouchCheck testEditMore] tapped Save
+-[TouchCheck testEditMore] ok Editor 1.3, beta
+-[TouchCheck testEditMore] tapped Wedding Crashers
+-[TouchCheck testEditMore] ok Newest
+-[TouchCheck testEditMore] ok Older
+-[TouchCheck testEditMore] ok Other saves from this date
+-[TouchCheck testEditMore] ok Laboratores
+-[TouchCheck testEditMore] tapped The Jaunt
+-[TouchCheck testEditMore] tapped Advanced
+-[TouchCheck testEditMore] ok Byte order
+-[TouchCheck testEditMore] tapped Editor
+-[TouchCheck testEditMore] ok Editor 1.3, beta
+HOT  62% 01:32:56
+8 protocol witness for View.body.getter in conformance EditorFileBox  (in GarlicTransfer
+5 protocol witness for View.body.getter in conformance EditorPage  (in GarlicTransfer
+5 protocol witness for View.body.getter in conformance EditorFileBox  (in GarlicTransfer
+4 protocol witness for View.body.getter in conformance EditorPage  (in GarlicTransfer
+4 partial apply for closure #2 in EditorFileBox.body.getter  (in GarlicTransfer
+4 Optional.map<A, B>(_:)  (in GarlicTransfer
+4 EditorPage.box.getter  (in GarlicTransfer
+4 EditorPage.body.getter  (in GarlicTransfer
+-[TouchCheck testEditMore] tapped Hero
+-[TouchCheck testEditMore] ok gold is 4,321
+-[TouchCheck testEditMore] ok strength is 250
+-[TouchCheck testEditMore] ok server: editors list
+-[TouchCheck testEditMore] ok server: editor PPSA21704
+== testEditMore
+objc[23667]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x106ecc310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106f60398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testEditMore]' started.
+Test Case '-[TouchCheck.TouchCheck testEditMore]' passed (226.832 seconds).
+PS5 log Files: This should be exactly one decrypted save.
+PS5 engine started, 1
+PS5 symbols missing: []
+-[TouchCheck testBack] ok Trosky region
+HOT 121% 01:34:48
+5 protocol witness for View.body.getter in conformance GamePage  (in GarlicTransfer
+4 GamePage.body.getter  (in GarlicTransfer
+4 closure #2 in GamePage.body.getter  (in GarlicTransfer
+3 protocol witness for ObservableObject.objectWillChange.getter in conformance CoverFlight  (in GarlicTransfer
+3 GamePage.content(_:)  (in GarlicTransfer
+3 closure #1 in closure #2 in GamePage.body.getter  (in GarlicTransfer
+2 protocol witness for static View._makeViewList(view:inputs:) in conformance ConsoleIcon.Part  (in GarlicTransfer
+2 GamePage.header(_:)  (in GarlicTransfer
+-[TouchCheck testBack] tapped Games
+-[TouchCheck testBack] ok Last Saved
+-[TouchCheck testBack] ok gone Manage
+PS5 FLIGHT there from (40.0, 120.0, 265.0, 331.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+-[TouchCheck testBack] opened Kingdom Come
+-[TouchCheck testBack] ok Manage
+-[TouchCheck testBack] ok gone Current Copies
+-[TouchCheck testBack] button at (40.0, 47.0, 81.5, 44.0), window (0.0, 0.0, 1210.0, 834.0), 1 of them, can be pressed true
+PS5 FLIGHT back from (54.0, 118.0, 56.0, 70.0)
+PS5 FLIGHT back glides to (40.0, 120.0, 265.0, 331.0)
+-[TouchCheck testBack] tapped Games
+-[TouchCheck testBack] ok Last Saved
+-[TouchCheck testBack] tapped Activity
+-[TouchCheck testBack] tapped Games
+-[TouchCheck testBack] ok Last Saved
+== testBack
+Test Case '-[TouchCheck.TouchCheck testBack]' started.
+objc[35897]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108a5c310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x1089c0398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testBack]' passed (70.454 seconds).
+PS5 log Files: This should be exactly one decrypted save.
+PS5 engine started, 1
+PS5 symbols missing: []
+-[TouchCheck testEditorShapes] ok Wedding Crashers, 17 h 34 min
+HOT  80% 01:37:25
+74 WKWebViewConfiguration.__allocating_init()  (in GarlicTransfer
+74 partial apply for closure #1 in EditorStore.prepare(_:)  (in GarlicTransfer
+74 EditorStore.load(_:)  (in GarlicTransfer
+74 EditorEngine.start()  (in GarlicTransfer
+74 EditorEngine.offer(_:editor:)  (in GarlicTransfer
+74 closure #1 in EditorStore.prepare(_:)  (in GarlicTransfer
+74 @nonobjc WKWebViewConfiguration.init()  (in GarlicTransfer
+11 ZipArchive.unpack(to:only:)  (in GarlicTransfer
+-[TouchCheck testEditorShapes] tapped Trosky region, day 12
+-[TouchCheck testEditorShapes] ok Editor 1.3, beta
+-[TouchCheck testEditorShapes] tapped Hero
+-[TouchCheck testEditorShapes] tapped About Hero
+-[TouchCheck testEditorShapes] box Agility was at 1062,648 wide 84, is at 1062,648 wide 84
+-[TouchCheck testEditorShapes] no keyboard on screen
+-[TouchCheck testEditorShapes] ok keyboard closed
+-[TouchCheck testEditorShapes] tapped Items
+PS5 log Files: This should be exactly one decrypted save.
+PS5 engine started, 1
+HOT  91% 01:38:12
+PS5 symbols missing: []
+-[TouchCheck testEditorShapes] ok Wedding Crashers, 17 h 34 min
+222 Model.__allocating_init()  (in GarlicTransfer
+222 implicit closure #2 in implicit closure #1 in variable initialization expression of GarlicTransferApp._model  (in GarlicTransfer
+220 Model.init()  (in GarlicTransfer
+103 static UICheckSeed.write(_:_:)  (in GarlicTransfer
+103 add #1 (_:_:done:name:megabytes:age:parent:batch:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+92 result #1 (_:_:dates:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+91 Sequence.map<A, B>(_:)  (in GarlicTransfer
+91 partial apply for closure #1 in result #1 (_:_:dates:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+-[TouchCheck testEditorShapes] tapped Trosky region, day 12
+-[TouchCheck testEditorShapes] ok Editor 1.3, beta
+-[TouchCheck testEditorShapes] tapped Quick Changes
+-[TouchCheck testEditorShapes] tapped Hero
+-[TouchCheck testEditorShapes] box Strength was at 545,711 wide 84, is at 545,330 wide 172
+-[TouchCheck testEditorShapes] ok above the keyboard at 461
+-[TouchCheck testEditorShapes] ok keyboard closed
+-[TouchCheck testEditorShapes] tapped Hero
+-[TouchCheck testEditorShapes] tapped Items
+HOT  71% 01:38:50
+14 protocol witness for static View._makeViewList(view:inputs:) in conformance EditorTableRows  (in GarlicTransfer
+2 EditorGroupPage.long(_:_:_:)  (in GarlicTransfer
+2 closure #2 in EditorGroupPage.controls.getter  (in GarlicTransfer
+2 __swift_instantiateConcreteTypeFromMangledNameV2  (in GarlicTransfer
+1 UICheckDelegate.application(_:supportedInterfaceOrientationsFor:)  (in GarlicTransfer
+1 closure #2 in EditorNumberField.body.getter  (in GarlicTransfer
+1 @objc UICheckDelegate.application(_:supportedInterfaceOrientationsFor:)  (in GarlicTransfer
+1 ???  (in GarlicTransfer
+== testEditorShapes
+Test Case '-[TouchCheck.TouchCheck testEditorShapes]' started.
+objc[42328]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10aad0310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10ab58398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testEditorShapes]' passed (121.389 seconds).
