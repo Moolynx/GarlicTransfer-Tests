@@ -884,8 +884,19 @@ final class TouchCheck:XCTestCase {
         let typed=app.textFields.allElementsBoundByIndex.last{$0.isHittable};note("search "+(typed.map{"is there, says \($0.value as? String ?? "")"} ?? "IS NOT TO BE SEEN"));let keys=app.keyboards.firstMatch.frame.minY
         if let one=flat().first(where:{$0.elementType == .button && $0.label.contains("The Jaunt") && $0.frame.real && $0.frame.minY>230 && $0.frame.maxY<keys-15}) {press(at:CGPoint(x:one.frame.midX,y:one.frame.midY));Thread.sleep(forTimeInterval:3);shot("bx4-chosen",after:0.5)} else {note("NO FILE found")}
         // A choice low on the page, with the keyboard.
-        _=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);app.swipeUp();Thread.sleep(forTimeInterval:1);tap("Weapon",wait:4);Thread.sleep(forTimeInterval:1.5);let search=app.textFields["Search"].firstMatch
-        if search.waitForExistence(timeout:4) {search.tap();Thread.sleep(forTimeInterval:1.5);keyboard2();app.typeText("Bow");Thread.sleep(forTimeInterval:1.5);shot("bx5-choice",after:0.5);has("Silver Bow 3",wait:3)} else {note("NO SEARCH in the choice")}
+        _=starts("Hero",wait:4);Thread.sleep(forTimeInterval:1);app.swipeUp();Thread.sleep(forTimeInterval:1);choice("Weapon","Bow","Silver Bow 3","bx5")
+        list2("Gear","Worn");choice("Item","Bow","Silver Bow 3","bx6")
+    }
+    func list2(_ group:String,_ name:String) {
+        _=starts(group,wait:4);Thread.sleep(forTimeInterval:1);list(name);let piece=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, '")).firstMatch;if piece.waitForExistence(timeout:4) {piece.tap()} else {note("NO PIECE")};Thread.sleep(forTimeInterval:1.5)
+    }
+    /// The search in the box of a choice.
+    func choice(_ name:String,_ typed:String,_ found:String,_ picture:String) {
+        tap(name,wait:4);Thread.sleep(forTimeInterval:1.5);shot(picture+"-box",after:0.3)
+        let search=app.textFields["Search"].firstMatch;guard search.waitForExistence(timeout:4) else{note("NO SEARCH in "+name);return}
+        search.tap();Thread.sleep(forTimeInterval:2);keyboard2();shot(picture+"-keyboard",after:0.3)
+        guard app.textFields["Search"].firstMatch.exists,app.keyboards.count>0 else{note("CLOSED when the keyboard came: "+name);return}
+        app.typeText(typed);Thread.sleep(forTimeInterval:1.5);shot(picture+"-found",after:0.3);_=starts(found,wait:4);Thread.sleep(forTimeInterval:1.5);shot(picture+"-chosen",after:0.3);has(found,wait:3)
     }
     /// A save that is ready to upload stays ready when only the dates of its files change. A real change counts.
     func testTouched() {
@@ -929,7 +940,7 @@ final class TouchCheck:XCTestCase {
         editor();for one in ["Undo","Redo","Save"] {hasNot(one)};has("Not Tested",wait:3);shot("v1-quick",after:0.5)
         _=starts("Gear",wait:4);Thread.sleep(forTimeInterval:2);shot("v2-gear");all(["Worn","Take it off in the game","In the Bag","In the Shop","Only after the tournament"]);hasNot("Critical Chance 60, 1 Gem");list("Worn");shot("v2b-worn");has("Max Level",wait:3);has("Critical Chance 60, 1 Gem",wait:3);hasNot("Weight 21")
         open(box:"Level");shot("v3-open",after:0.5);side(false);expect("level","12",typed("Level"));away2();expect("level","12",words("Level"));all(["Undo","Redo","Save 1 Change"]);shot("v4-changed",after:0.5)
-        tap("Max Level",wait:4);Thread.sleep(forTimeInterval:1.5);expect("max level","13",words("Level"));shot("v5-max")
+        _=starts("Max Level",wait:4);Thread.sleep(forTimeInterval:1.5);expect("max level","13",words("Level"));shot("v5-max")
         undo();undo();has("Redo",wait:2);hasNot("Save 1 Change");shot("v6-undone",after:0.5)
         let piece=app.buttons.matching(NSPredicate(format:"label BEGINSWITH 'More, Iron Axe'")).firstMatch;if piece.waitForExistence(timeout:4) {piece.tap()} else {note("NO PIECE")};Thread.sleep(forTimeInterval:1);tap("Item",wait:4);Thread.sleep(forTimeInterval:2);shot("v6b-options");all(["Search","Sort By","Filters","Weapons"])
         app.textFields["Search"].firstMatch.tap();keyboard2();app.typeText("Silver Bow");Thread.sleep(forTimeInterval:1);_=starts("Silver Bow",wait:4);Thread.sleep(forTimeInterval:1.5);shot("v6c-swapped");note(flat().contains{$0.label=="Silver Bow 3" && $0.elementType == .staticText} ? "ok the title follows" : "WRONG title");expect("level of the other piece","1",words("Level"));tap("Item",wait:4);Thread.sleep(forTimeInterval:2);app.textFields["Search"].firstMatch.tap();app.typeText("Iron Axe 2");Thread.sleep(forTimeInterval:1);_=starts("Iron Axe 2",wait:4);Thread.sleep(forTimeInterval:1.5);expect("level after swapping back","13",words("Level"));hasNot("Save 1 Change");shot("v6d-back");_=starts("Gear",wait:4);Thread.sleep(forTimeInterval:1)
