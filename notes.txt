@@ -1,0 +1,98 @@
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+WAIT 02:06:55 load 450
+WAIT 02:07:06 load 423
+WAIT 02:07:16 load 391
+WAIT 02:07:26 load 363
+WAIT 02:07:36 load 346
+WAIT 02:07:47 load 322
+WAIT 02:07:57 load 321
+WAIT 02:08:07 load 294
+WAIT 02:08:17 load 263
+WAIT 02:08:27 load 242
+WAIT 02:08:37 load 215
+WAIT 02:08:47 load 193
+VIDEO testCorner 1798855744.265078
+PS5 log Files: This should be exactly one decrypted save.
+-[TouchCheck testCorner] ok Kingdom Come
+PS5 symbols missing: []
+-[TouchCheck testCorner] at first: at the top left Kingdom Come: Deliverance II, 40,120, 264 wide, 16 on screen
+PS5 ZOOM to 0, 80 pictures in 1645 ms, longest 204 ms, over 40 ms 2
+PS5 ZOOM 0:264.5[1*264.50@1.00] 132:290.9[0*290.95@0.00+1*290.95@1.00] 208:304.5[0*304.46@0.86+1*304.46@1.00] 414:344.9[0*344.87@1.00] 439:363.8[0*363.81@1.00] 534:368.0[0*367.96@1.00] 565:371.4[0*371.38@1.00] 619:375.3[0*375.33@1.00] 715:382.4[0*382.37@1.00] 798:386.1[0*386.13@1.00] 864:389.1[0*389.13@1.00] 881:392.7[0*392.72@1.00] 981:396.3[0*396.31@1.00] 1045:399.1[0*399.07@1.00] 1137:402.5[0*402.51@1.00] 1182:408.5[0*408.50@1.00] 1299:411.8[0*411.80@1.00] 1383:414.3[0*414.29@1.00] 1447:417.5[0*417.47@1.00] 1467:417.3[0*417.27@1.00] 1479:413.1[0*413.09@1.00] 1496:407.1[0*407.09@1.00] 1512:400.6[0*400.56@1.00] 1529:394.2[0*394.23@1.00] 1545:388.5[0*388.47@1.00] 1562:383.4[0*383.43@1.00] 1579:379.1[0*379.13@1.00] 1596:375.5[0*375.53@1.00] 1612:372.6[0*372.55@1.00] 1629:370.1[0*370.12@1.00] 1646:368.2[0*368.16@1.00] 1664:366.6[0*366.58@1.00] 1700:365.3[0*365.31@1.00] 1714:364.3[0*364.31@1.00] 1731:363.5[0*363.51@1.00] 1747:362.9[0*362.88@1.00] 1764:362.4[0*362.39@1.00] 1781:362.0[0*362.00@1.00] 1797:361.7[0*361.70@1.00] 1814:361.5[0*361.47@1.00] 1830:361.3[0*361.28@1.00] 1847:361.1[0*361.14@1.00] 1862:361.0[0*361.03@1.00] 1881:360.7[0*360.67@1.00]
+PS5 ZOOM done, page 118, wanted 118, length 2136 of 2135
+-[TouchCheck testCorner] larger: at the top left Kingdom Come: Deliverance II, 40,2, 360 wide, 12 on screen
+-[TouchCheck testCorner] scrolled: at the top left Ghost of Tsushima, 40,-1, 360 wide, 12 on screen
+-[TouchCheck testCorner] MARK 1798855831.19 pinch together
+PS5 ZOOM to 5, 26 pictures in 847 ms, longest 189 ms, over 40 ms 5
+PS5 ZOOM 0:360.7[0*360.67@1.00] 68:356.0[0*356.04@1.00] 71:339.9[0*339.94@1.00] 85:328.2[0*328.22@1.00+1*328.22@0.00] 245:271.4[1*271.41@1.00] 275:258.4[1*258.42@1.00] 345:232.3[1*232.27@0.95+2*232.27@1.00] 362:225.6[1*225.58@0.17+2*225.58@1.00] 372:219.3[2*219.28@1.00] 407:206.5[2*206.53@1.00] 474:181.9[2*181.91@0.33+3*181.91@1.00] 495:176.0[3*176.01@1.00] 519:170.2[3*170.19@1.00] 532:164.5[3*164.53@1.00] 584:144.1[4*144.05@1.00] 615:139.8[4*139.82@1.00] 631:135.7[4*135.68@1.00] 648:132.3[4*132.34@1.00+5*132.34@0.46] 666:129.4[4*129.38@0.91+5*129.38@1.00] 675:127.0[4*126.96@0.12+5*126.96@1.00] 697:125.2[5*125.19@1.00] 715:123.9[5*123.89@1.00] 732:122.9[5*122.94@1.00] 747:122.2[5*122.24@1.00] 765:121.7[5*121.72@1.00] 797:121.3[5*121.34@1.00] 813:121.1[5*121.05@1.00] 831:120.8[5*120.85@1.00] 847:120.7[5*120.69@1.00] 863:120.6[5*120.58@1.00] 880:120.5[5*120.49@1.00] 897:120.4[5*120.43@1.00] 914:120.4[5*120.38@1.00] 931:120.3[5*120.35@1.00] 947:120.2[5*120.25@1.00]
+PS5 ZOOM done, page 0, wanted 0, length 442 of 441
+-[TouchCheck testCorner] pinched together: at the top left Kingdom Come: Deliverance II, 40,120, 120 wide, 8 on screen
+-[TouchCheck testCorner] MARK 1798855836.42 pinch apart
+PS5 ZOOM to 0, 225 pictures in 4150 ms, longest 214 ms, over 40 ms 4
+PS5 ZOOM 0:120.3[5*120.25@1.00] 61:197.7[2*197.69@1.00] 263:217.5[2*217.46@1.00] 371:227.6[1*227.56@0.42+2*227.56@1.00] 544:247.3[1*247.31@1.00] 693:257.8[1*257.76@1.00] 793:267.1[1*267.06@1.00] 844:277.5[1*277.47@1.00] 993:288.2[1*288.18@1.00] 1045:297.2[0*297.19@0.32+1*297.19@1.00] 1143:307.9[0*307.85@0.99+1*307.85@1.00] 1277:327.5[0*327.53@1.00+1*327.53@0.01] 1409:338.4[0*338.39@1.00] 1493:347.2[0*347.23@1.00] 1544:358.0[0*358.03@1.00] 1693:363.2[0*363.16@1.00] 1727:365.7[0*365.69@1.00] 1827:368.8[0*368.84@1.00] 1943:371.3[0*371.30@1.00] 1960:374.3[0*374.33@1.00] 2093:377.4[0*377.36@1.00] 2176:379.6[0*379.64@1.00] 2226:382.6[0*382.56@1.00] 2359:385.5[0*385.46@1.00] 2393:387.6[0*387.60@1.00] 2509:390.4[0*390.41@1.00] 2626:392.5[0*392.50@1.00] 2643:395.2[0*395.22@1.00] 2793:397.9[0*397.92@1.00] 2876:399.9[0*399.90@1.00] 2943:402.5[0*402.52@1.00] 3093:405.1[0*405.13@1.00] 3127:407.0[0*407.00@1.00] 3260:409.5[0*409.53@1.00] 3410:411.4[0*411.37@1.00] 3443:413.8[0*413.83@1.00] 3644:416.3[0*416.29@1.00] 3776:418.0[0*418.04@1.00] 3829:415.8[0*415.76@1.00] 3842:410.6[0*410.58@1.00] 3860:404.2[0*404.23@1.00] 3876:397.7[0*397.73@1.00] 3892:391.6[0*391.62@1.00] 3909:386.2[0*386.17@1.00] 3925:381.5[0*381.45@1.00] 3942:377.5[0*377.47@1.00] 3959:374.2[0*374.15@1.00] 3976:371.4[0*371.43@1.00] 3992:369.2[0*369.21@1.00] 4009:367.4[0*367.42@1.00] 4026:366.0[0*365.99@1.00] 4042:364.8[0*364.84@1.00] 4059:363.9[0*363.93@1.00] 4075:363.2[0*363.22@1.00] 4092:362.7[0*362.65@1.00] 4109:362.2[0*362.21@1.00] 4126:361.9[0*361.86@1.00] 4143:361.6[0*361.59@1.00] 4159:361.4[0*361.38@1.00] 4176:361.2[0*361.22@1.00] 4192:361.1[0*361.09@1.00] 4209:361.0[0*360.99@1.00] 4226:360.7[0*360.67@1.00]
+PS5 ZOOM done, page 1407, wanted 1407, length 2136 of 2135
+-[TouchCheck testCorner] pulled apart: at the top left Call of Duty®: Black Ops Cold War, 424,-227, 361 wide, 10 on screen
+-[TouchCheck testCorner] MARK 1798855844.72 key
+PS5 ZOOM to 1, 28 pictures in 562 ms, longest 91 ms, over 40 ms 2
+PS5 ZOOM 0:356.6[0*356.56@1.00] 83:347.3[0*347.29@1.00] 133:336.1[0*336.10@1.00] 151:324.8[0*324.84@1.00+1*324.84@0.09] 168:314.5[0*314.45@1.00+1*314.45@0.80] 185:305.3[0*305.32@0.91+1*305.32@1.00] 201:297.5[0*297.54@0.35+1*297.54@1.00] 217:291.0[0*291.05@0.01+1*291.05@1.00] 235:285.7[1*285.70@1.00] 253:281.4[1*281.35@1.00] 268:277.8[1*277.83@1.00] 285:275.0[1*275.01@1.00] 301:272.8[1*272.76@1.00] 318:271.0[1*270.97@1.00] 335:269.6[1*269.56@1.00] 350:268.4[1*268.44@1.00] 369:267.6[1*267.57@1.00] 385:266.9[1*266.88@1.00] 402:266.3[1*266.35@1.00] 418:265.9[1*265.93@1.00] 434:265.6[1*265.60@1.00] 452:265.3[1*265.35@1.00] 468:265.2[1*265.15@1.00] 485:265.0[1*265.00@1.00] 502:264.9[1*264.89@1.00] 518:264.8[1*264.80@1.00] 535:264.7[1*264.73@1.00] 550:264.5[1*264.50@1.00]
+PS5 ZOOM done, page 516, wanted 516, length 1245 of 1244
+-[TouchCheck testCorner] one key smaller: at the top left Call of Duty®: Black Ops Cold War, 905,13, 264 wide, 16 on screen
+PS5 ZOOM to 0, 28 pictures in 1884 ms, longest 1271 ms, over 40 ms 3
+PS5 ZOOM 0:267.5[1*267.55@1.00] 100:274.7[1*274.69@1.00] 184:283.8[1*283.84@1.00] 200:293.7[0*293.67@0.09+1*293.67@1.00] 217:303.4[0*303.37@0.80+1*303.37@1.00] 233:312.4[0*312.44@1.00+1*312.44@0.91] 255:320.6[0*320.61@1.00+1*320.61@0.35] 267:327.8[0*327.77@1.00+1*327.77@0.01] 300:333.9[0*333.90@1.00] 318:339.1[0*339.07@1.00] 336:343.4[0*343.36@1.00] 354:346.9[0*346.88@1.00] 368:349.7[0*349.74@1.00] 390:352.0[0*352.05@1.00] 402:353.9[0*353.90@1.00] 418:355.4[0*355.37@1.00] 435:356.5[0*356.53@1.00] 451:357.4[0*357.45@1.00] 1736:358.2[0*358.17@1.00] 1751:358.7[0*358.73@1.00] 1768:359.2[0*359.17@1.00] 1785:359.5[0*359.51@1.00] 1802:359.8[0*359.78@1.00] 1818:360.0[0*359.98@1.00] 1835:360.1[0*360.14@1.00] 1850:360.3[0*360.26@1.00] 1868:360.4[0*360.36@1.00] 1885:360.7[0*360.67@1.00]
+-[TouchCheck testCorner] one key larger: at the top left Ghost of Tsushima, 40,134, 360 wide, 16 on screen
+PS5 ZOOM done, page 637, wanted 637, length 2136 of 2135
+-[TouchCheck testCorner] MARK 1798855851.71 list
+-[TouchCheck testCorner] tapped Sort
+== testCorner
+objc[25070]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1066cc310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106a9c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testCorner]' started.
+Test Case '-[TouchCheck.TouchCheck testCorner]' passed (66.739 seconds).
+VIDEO testOpen 1798856012.520869
+PS5 log Files: This should be exactly one decrypted save.
+-[TouchCheck testOpen] ok Kingdom Come
+PS5 symbols missing: []
+-[TouchCheck testOpen] before: at the top left Kingdom Come: Deliverance II, 40,120, 360 wide, 12 on screen
+-[TouchCheck testOpen] MARK 1798856076.92 there
+PS5 FLIGHT there from (40.0, 120.0, 361.0, 451.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+PS5 engine started, 1
+-[TouchCheck testOpen] ok Trosky region, day 12
+-[TouchCheck testOpen] MARK 1798856083.54 back
+PS5 FLIGHT back from (54.0, 118.0, 56.0, 70.0)
+HOT 109% 02:14:48
+PS5 FLIGHT back glides to (40.0, 120.0, 361.0, 451.0)
+-[TouchCheck testOpen] tapped Games
+-[TouchCheck testOpen] after: at the top left Kingdom Come: Deliverance II, 40,120, 360 wide, 12 on screen
+PS5 FLIGHT there from (40.0, 120.0, 361.0, 451.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+PS5 FLIGHT back from (54.0, 118.0, 56.0, 70.0)
+PS5 FLIGHT back glides to (40.0, 120.0, 361.0, 451.0)
+-[TouchCheck testOpen] tapped Games
+-[TouchCheck testOpen] after a quick one: at the top left Kingdom Come: Deliverance II, 40,120, 360 wide, 12 on screen
+PS5 log Files: This should be exactly one decrypted save.
+-[TouchCheck testOpen] ok Kingdom Come
+PS5 symbols missing: []
+HOT  86% 02:15:13
+209 Model.__allocating_init()  (in GarlicTransfer
+209 implicit closure #2 in implicit closure #1 in variable initialization expression of GarlicTransferApp._model  (in GarlicTransfer
+195 Model.init()  (in GarlicTransfer
+52 static UICheckSeed.write(_:_:)  (in GarlicTransfer
+50 static UICheckSeed.write(_:_:)  (in GarlicTransfer
+43 add #1 (_:_:done:name:megabytes:age:parent:batch:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+42 static UICheckSeed.write(_:_:)  (in GarlicTransfer
+41 add #1 (_:_:done:name:megabytes:age:parent:batch:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+-[TouchCheck testOpen] MARK 1798856115.45 list there
+PS5 FLIGHT there from (40.0, 149.0, 40.0, 50.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+-[TouchCheck testOpen] tapped the row of Kingdom Come
+PS5 engine started, 1
+-[TouchCheck testOpen] MARK 1798856120.07 list back
+PS5 FLIGHT back from (54.0, 118.0, 56.0, 70.0)
+PS5 FLIGHT back glides to (40.0, 149.0, 40.0, 50.0)
+-[TouchCheck testOpen] tapped Games
+-[TouchCheck testOpen] ok Last Saved
+-[TouchCheck testOpen] MARK 1798856124.50 last cover
+== testOpen
+Test Case '-[TouchCheck.TouchCheck testOpen]' started.
+objc[33818]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1083b8310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108158398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testOpen]' passed (79.427 seconds).
