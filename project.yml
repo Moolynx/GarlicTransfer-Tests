@@ -1,0 +1,56 @@
+# Makes GarlicTransfer.xcodeproj with XcodeGen.
+name: GarlicTransfer
+options:
+  deploymentTarget:
+    iOS: '17.0'
+packages:
+  GarlicCore:
+    path: .
+targets:
+  GarlicTransfer:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: [Resources]
+      - path: App/Resources
+        buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    dependencies:
+      - package: GarlicCore
+    info:
+      path: BuildInfo.plist
+      properties:
+        CFBundleDisplayName: GarlicTransfer
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Signing apps may change the two lines above. These stay as they are.
+        GarlicBuildVersion: $(MARKETING_VERSION)
+        GarlicBuildNumber: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.utilities
+        UILaunchScreen: {}
+        # The app's folder shows in the Files app, and its files can be edited there.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIApplicationSupportsIndirectInputEvents: true
+        NSLocalNetworkUsageDescription: To find your PS5 and copy saves to it and from it.
+        # Work that goes on after somebody leaves the app.
+        UIBackgroundModes: [processing]
+        BGTaskSchedulerPermittedIdentifiers: [com.moolynx.garlictransfer.work.*]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.moolynx.garlictransfer
+      # The builds on GitHub count on from CURRENT_PROJECT_VERSION.
+      MARKETING_VERSION: 1.8.0
+      CURRENT_PROJECT_VERSION: 600
+      # iPad only
+      TARGETED_DEVICE_FAMILY: '2'
+      SWIFT_VERSION: '5.0'
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: SpicyGarlic ChillOnion EvilOnion GreenOnion OnionIcon
+      GENERATE_INFOPLIST_FILE: NO
+      # The person who installs the app signs it.
+      CODE_SIGNING_ALLOWED: NO
