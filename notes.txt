@@ -1,0 +1,148 @@
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+WAIT 01:28:25 load 536
+WAIT 01:28:36 load 518
+WAIT 01:28:46 load 482
+WAIT 01:28:56 load 448
+WAIT 01:29:06 load 400
+WAIT 01:29:16 load 360
+WAIT 01:29:26 load 328
+WAIT 01:29:37 load 292
+WAIT 01:29:47 load 263
+WAIT 01:29:57 load 227
+WAIT 01:30:07 load 203
+WAIT 01:30:17 load 175
+HOT  91% 01:31:34
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window get
+PS5 WINDOW connecting 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window get
+PS5 WINDOW pick 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window get
+PS5 WINDOW copying 720 x 710
+HOT  96% 01:32:52
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window get
+PS5 WINDOW arrived 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 engine started, 1
+PS5 symbols missing: []
+PS5 window send
+PS5 WINDOW sendnow 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window send
+PS5 WINDOW getting 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window work
+PS5 WINDOW work 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window send
+PS5 WINDOW stepsmany 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+HOT  70% 01:34:52
+PS5 symbols missing: []
+PS5 window send
+PS5 WINDOW sent 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window region
+PS5 WINDOW region 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window backupsPPSA21705
+PS5 WINDOW restore 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window account04E5ACEB-ABCD-4576-BF81-DF597FC71B4A
+PS5 WINDOW encrypt 720 x 710
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window factsA10D24C3-DB90-419D-83CB-FEE1AB87FCED
+PS5 WINDOW facts 720 x 710
+HOT 117% 01:36:47
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+HOT 152% 01:37:09
+1 protocol witness for View.body.getter in conformance PillButton  (in GarlicTransfer
+1 protocol witness for View.body.getter in conformance PanelButton<A>  (in GarlicTransfer
+1 protocol witness for static View._makeViewList(view:inputs:) in conformance IconButton  (in GarlicTransfer
+1 protocol witness for Shape.path(in:) in conformance ConsoleIcon.Part  (in GarlicTransfer
+1 protocol witness for ObservableObject.objectWillChange.getter in conformance Model  (in GarlicTransfer
+1 PillButton.body.getter  (in GarlicTransfer
+1 PanelButton.body.getter  (in GarlicTransfer
+1 ConsoleIcon.Part.path(in:)  (in GarlicTransfer
+== testSameSize
+objc[24591]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x10a9c4310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x10a9f8398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testSameSize]' started.
+Test Case '-[TouchCheck.TouchCheck testSameSize]' passed (350.363 seconds).
+PS5 log Files: This should be exactly one decrypted save.
+-[TouchCheck testPinch] ok Kingdom Come
+PS5 symbols missing: []
+HOT 117% 01:40:53
+96 partial apply for closure #2 in closure #1 in GarlicSaves.ask(_:file:patience:meter:sent:)  (in GarlicTransfer
+96 partial apply for closure #1 in GarlicSaves.ask(_:file:patience:meter:sent:)  (in GarlicTransfer
+96 Meter.following<A>(_:_:while:)  (in GarlicTransfer
+96 closure #2 in closure #1 in GarlicSaves.ask(_:file:patience:meter:sent:)  (in GarlicTransfer
+96 closure #1 in GarlicSaves.ask(_:file:patience:meter:sent:)  (in GarlicTransfer
+87 protocol witness for View.body.getter in conformance FlagIcon  (in GarlicTransfer
+87 FlagIcon.width.getter  (in GarlicTransfer
+87 FlagIcon.picture.getter  (in GarlicTransfer
+-[TouchCheck testPinch] cover 264 wide, at first
+-[TouchCheck testPinch] tapped Sort
+-[TouchCheck testPinch] tapped Smaller Covers
+PS5 ZOOM to 2, 27 pictures in 590 ms, longest 92 ms, over 40 ms 3
+PS5 ZOOM 0:262.1[1*262.11@1.00] 49:256.7[1*256.68@1.00] 116:250.1[1*250.10@1.00] 200:243.4[1*243.43@1.00+2*243.43@0.09] 218:237.2[1*237.23@1.00+2*237.23@0.80] 235:231.7[1*231.75@0.91+2*231.75@1.00] 251:227.1[1*227.05@0.35+2*227.05@1.00] 269:223.1[1*223.11@0.01+2*223.11@1.00] 296:219.8[2*219.85@1.00] 306:217.2[2*217.19@1.00] 318:215.0[2*215.03@1.00] 334:213.3[2*213.30@1.00] 352:211.9[2*211.91@1.00] 367:210.8[2*210.81@1.00] 385:209.9[2*209.93@1.00] 401:209.2[2*209.24@1.00] 418:208.7[2*208.70@1.00] 435:208.3[2*208.28@1.00] 452:207.9[2*207.94@1.00] 468:207.7[2*207.68@1.00] 484:207.5[2*207.48@1.00] 499:207.3[2*207.33@1.00] 518:207.2[2*207.21@1.00] 534:207.1[2*207.11@1.00] 566:207.0[2*207.04@1.00] 583:207.0[2*206.98@1.00] 599:206.8[2*206.80@1.00]
+PS5 ZOOM done, page 0, wanted 0, length 1018 of 1017
+-[TouchCheck testPinch] cover 207 wide, smaller
+-[TouchCheck testPinch] cover 207 wide, after pinching together
+PS5 ZOOM to 0, 107 pictures in 1929 ms, longest 110 ms, over 40 ms 2
+PS5 ZOOM 0:206.8[2*206.80@1.00] 49:289.5[1*289.48@1.00] 58:306.0[0*305.98@0.94+1*305.98@1.00] 116:340.0[0*339.98@1.00] 256:364.6[0*364.61@1.00] 272:369.6[0*369.61@1.00] 372:379.0[0*378.95@1.00] 471:383.7[0*383.69@1.00] 538:387.8[0*387.79@1.00] 555:392.3[0*392.26@1.00] 655:396.7[0*396.75@1.00] 672:400.4[0*400.43@1.00] 738:404.7[0*404.68@1.00] 822:412.3[0*412.28@1.00] 921:416.3[0*416.33@1.00] 972:419.6[0*419.56@1.00] 1006:423.4[0*423.44@1.00] 1105:427.3[0*427.31@1.00] 1122:430.3[0*430.28@1.00] 1188:434.0[0*433.99@1.00] 1289:440.5[0*440.45@1.00] 1405:444.0[0*444.01@1.00] 1488:446.7[0*446.70@1.00] 1555:450.1[0*450.13@1.00] 1574:448.6[0*448.56@1.00] 1588:441.2[0*441.18@1.00] 1604:431.3[0*431.31@1.00] 1621:420.9[0*420.90@1.00] 1638:411.0[0*411.01@1.00] 1654:402.1[0*402.13@1.00] 1671:394.4[0*394.45@1.00] 1688:388.0[0*387.95@1.00] 1704:382.6[0*382.56@1.00] 1721:378.1[0*378.13@1.00] 1738:374.5[0*374.53@1.00] 1754:371.6[0*371.62@1.00] 1771:369.3[0*369.30@1.00] 1788:367.4[0*367.44@1.00] 1804:366.0[0*365.97@1.00] 1821:364.8[0*364.81@1.00] 1838:363.9[0*363.89@1.00] 1854:363.2[0*363.17@1.00] 1871:362.6[0*362.61@1.00] 1888:362.2[0*362.17@1.00] 1905:361.8[0*361.83@1.00] 1921:361.6[0*361.56@1.00] 1938:361.4[0*361.36@1.00] 1955:361.2[0*361.20@1.00] 1971:361.1[0*361.07@1.00] 1988:361.0[0*360.98@1.00] 2004:360.7[0*360.67@1.00]
+PS5 ZOOM done, page 192, wanted 192, length 2136 of 2135
+-[TouchCheck testPinch] cover 360 wide, after pulling apart
+PS5 ZOOM to 0, 106 pictures in 1841 ms, longest 66 ms, over 40 ms 2
+PS5 ZOOM 0:360.7[0*360.67@1.00] 28:384.3[0*384.31@1.00] 41:399.0[0*398.96@1.00] 101:418.7[0*418.67@1.00] 116:425.0[0*424.99@1.00] 167:430.8[0*430.82@1.00] 184:436.7[0*436.73@1.00] 216:447.8[0*447.77@1.00] 250:453.4[0*453.36@1.00] 265:458.2[0*458.21@1.00] 282:463.5[0*463.50@1.00] 316:468.8[0*468.79@1.00] 333:473.1[0*473.14@1.00] 350:478.2[0*478.17@1.00] 383:487.1[0*487.14@1.00] 432:491.9[0*491.93@1.00] 451:500.3[0*500.33@1.00] 482:504.9[0*504.90@1.00] 500:508.4[0*508.42@1.00] 533:512.8[0*512.80@1.00] 550:520.4[0*520.43@1.00] 599:527.8[0*527.82@1.00] 634:531.9[0*531.87@1.00] 649:535.9[0*535.91@1.00] 682:542.8[0*542.78@1.00] 732:549.5[0*549.47@1.00] 749:553.2[0*553.23@1.00] 767:556.0[0*555.97@1.00] 783:559.6[0*559.62@1.00] 817:565.8[0*565.85@1.00] 866:571.9[0*571.93@1.00] 899:575.4[0*575.35@1.00] 916:578.8[0*578.77@1.00] 949:584.5[0*584.52@1.00] 982:590.1[0*590.14@1.00] 1016:593.4[0*593.37@1.00] 1049:598.8[0*598.80@1.00] 1082:601.9[0*601.93@1.00] 1100:604.1[0*604.12@1.00] 1117:607.2[0*607.18@1.00] 1149:612.3[0*612.33@1.00] 1182:615.3[0*615.31@1.00] 1216:617.4[0*617.38@1.00] 1233:620.3[0*620.29@1.00] 1267:623.2[0*623.20@1.00] 1299:625.2[0*625.19@1.00] 1332:628.0[0*628.04@1.00] 1367:630.9[0*630.87@1.00] 1383:632.8[0*632.79@1.00] 1419:623.5[0*623.48@1.00] 1432:596.1[0*596.10@1.00] 1448:562.3[0*562.28@1.00] 1465:528.5[0*528.55@1.00] 1482:497.9[0*497.95@1.00] 1498:471.6[0*471.59@1.00] 1515:449.5[0*449.55@1.00] 1531:431.5[0*431.46@1.00] 1548:416.8[0*416.80@1.00] 1565:405.0[0*405.01@1.00] 1581:395.6[0*395.59@1.00] 1598:388.1[0*388.09@1.00] 1615:382.2[0*382.15@1.00] 1632:377.5[0*377.46@1.00] 1648:373.8[0*373.77@1.00] 1665:370.9[0*370.87@1.00] 1681:368.6[0*368.59@1.00] 1698:366.8[0*366.81@1.00] 1715:365.4[0*365.43@1.00] 1731:364.3[0*364.35@1.00] 1748:363.5[0*363.51@1.00] 1765:362.9[0*362.86@1.00] 1781:362.4[0*362.35@1.00] 1798:362.0[0*361.96@1.00] 1815:361.7[0*361.66@1.00] 1831:361.4[0*361.43@1.00] 1848:361.3[0*361.25@1.00] 1865:361.1[0*361.11@1.00] 1882:361.0[0*361.01@1.00] 1898:360.7[0*360.67@1.00]
+PS5 ZOOM done, page 192, wanted 192, length 2136 of 2135
+-[TouchCheck testPinch] cover 360 wide, as large as it goes
+-[TouchCheck testPinch] tapped Get Saves
+PS5 window region
+-[TouchCheck testPinch] tapped Region / Re-sign
+PS5 WINDOW covers 720 x 710
+PS5 window none
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window get
+-[TouchCheck testPinch] ok Select All Games
+HOT  87% 01:41:52
+PS5 WINDOW arrived 720 x 710
+476 Model.__allocating_init()  (in GarlicTransfer
+476 implicit closure #2 in implicit closure #1 in variable initialization expression of GarlicTransferApp._model  (in GarlicTransfer
+449 Model.init()  (in GarlicTransfer
+143 static UICheckSeed.write(_:_:)  (in GarlicTransfer
+120 add #1 (_:_:done:name:megabytes:age:parent:batch:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+92 static UICheckSeed.write(_:_:)  (in GarlicTransfer
+89 result #1 (_:_:dates:) in static UICheckSeed.write(_:_:)  (in GarlicTransfer
+88 Sequence.map<A, B>(_:)  (in GarlicTransfer
+-[TouchCheck testPinch] tapped Select All Games
+-[TouchCheck testPinch] ok Select None
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+PS5 window work
+-[TouchCheck testPinch] ok Stop
+PS5 WINDOW work 720 x 710
+-[TouchCheck testPinch] ok gone Pause
+HOT 153% 01:42:21
+== testPinch
+Test Case '-[TouchCheck.TouchCheck testPinch]' started.
+objc[35385]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x1062a0310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x106348398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testPinch]' passed (102.843 seconds).

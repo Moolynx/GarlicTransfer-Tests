@@ -1,0 +1,158 @@
+LOAD 01:26:34 load averages: 508.72 348.16 189.35
+ 66.5 Ss   diagnosticd
+ 39.5 Ss   apsd
+ 36.1 Rs   diagnosticd
+ 10.8 R    com.apple.Safari.SafeBrowsing.Service
+ 10.6 R    corespotlightd
+  9.6 Ss   sysmond
+STUCK 01:28:33 state Ss     0.0
+24:    96 Thread_43288   DispatchQueue_1: com.apple.main-thread  (serial)
+25-    + 96 start  (in dyld) + 6992  [0x100bb84e4]
+26-    +   96 start_sim  (in dyld_sim) + 20  [0x100a530e4]
+27-    +     96 __debug_main_executable_dylib_entry_point  (in GarlicTransfer.debug.dylib) + 12  [0x1039e6b30]  AppShell.swift:0
+28-    +       96 static GarlicTransferApp.$main()  (in GarlicTransfer.debug.dylib) + 40  [0x10391fb80]  /<compiler-generated>:0
+29-    +         96 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+30-    +           96 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+31-    +             96 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+32-    +               96 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+33-    +                 96 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+34-    +                   96 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+35-    +                     96 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+36-    +                       96 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+37-    +                         96 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+38-    +                           96 mach_msg  (in libsystem_kernel.dylib) + 20  [0x100908ef0]
+39-    +                             96 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x100910c44]
+40-    +                               96 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x100919e84]
+41-    +                                 96 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x100908b70]
+42-    96 Thread_43363: com.apple.uikit.eventfetch-thread
+43-    + 96 thread_start  (in libsystem_pthread.dylib) + 8  [0x100b05a34]
+44-    +   96 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x100b0a63c]
+45-    +     96 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+46-    +       96 -[UIEventFetcher threadMain]  (in UIKitCore) + 404  [0x1861d7ad4]
+47-    +         96 -[NSRunLoop(NSRunLoop) runUntilDate:]  (in Foundation) + 60  [0x18112fc68]
+48-    +           96 -[NSRunLoop(NSRunLoop) runMode:beforeDate:]  (in Foundation) + 208  [0x18112fa4c]
+49-    +             96 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+50-    +               96 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+51-    +                 96 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+52-    +                   96 mach_msg  (in libsystem_kernel.dylib) + 20  [0x100908ef0]
+53-    +                     96 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x100910c44]
+54-    +                       96 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x100919e84]
+55-    +                         96 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x100908b70]
+56-    96 Thread_43584
+57-      96 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x100b05a28]
+58-        96 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x100b06c74]
+59-          96 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10090a698]
+60-
+61-Total number in stack (recursive counted multiple, when >=5):
+62-
+63-Sort by top of stack, same collapsed (when >= 5):
+64-        mach_msg2_trap  (in libsystem_kernel.dylib)        192
+65-        __workq_kernreturn  (in libsystem_kernel.dylib)        96
+66-
+67-Binary Images:
+68-       0x1008f0000 -        0x1008f391b +com.moolynx.garlictransfer (1.8.0 - 600) <1BD914D3-4F46-30E4-83CE-690F7E103908> /Users/*/Library/Developer/CoreSimulator/Devices/E52FF063-C6C6-41E
+69-       0x100908000 -        0x100942ee7  libsystem_kernel.dylib (12377.161.15.701.48) <8FEA541A-C0CB-3E96-A6D0-19942C9B5C5D> /usr/lib/system/libsystem_kernel.dylib
+70-       0x100988000 -        0x1009903d3  libsystem_platform.dylib (375.120.2) <BF77EE79-A9D5-3EA9-AE07-7442B40F0EE9> /usr/lib/system/libsystem_platform.dylib
+71-       0x100a48000 -        0x100a96e9b +dyld_sim (1378) <BA544D9A-46AB-3C59-A00F-ABA1479D2079> /Volumes/*/dyld_sim
+72-       0x100b04000 -        0x100b1010b  libsystem_pthread.dylib (539.100.4) <83AB28F7-C547-3BAC-841D-62F58D543A57> /usr/lib/system/libsystem_pthread.dylib
+73-       0x100b98000 -        0x100c4b523  dyld (1.0.0 - 1387.2) <57F4E7E7-A497-38BB-A3D2-A459C622460B> /usr/lib/dyld
+74-       0x100ed8000 -        0x100ee003f +libobjc-trampolines.dylib (951.7) <75FA6778-178F-394F-9C63-711780430596> /Volumes/*/libobjc-trampolines.dylib
+75-       0x103878000 -        0x104ae1a97 +GarlicTransfer.debug.dylib (0) <158055F0-52BD-3F7B-9947-73F323503EEF> /Users/*/Library/Developer/CoreSimulator/Devices/E52FF063-C6C6-41ED-ABC5-DCA
+76-       0x1085fc000 -        0x1086305bf  com.apple.MTLSimDriver (373.2 - 373.2) <8339CA77-3986-3588-9DF9-8B8D511AE608> /Volumes/*/MTLSimDriver.framework/MTLSimDriver
+77-       0x10868c000 -        0x1086ba27f  com.apple.gpusw.MetalSerializer (1.0 - 1) <19460939-4BCE-3E8D-8868-5388DD78ACE3> /Volumes/*/MetalSerializer.framework/MetalSerializer
+78-       0x180038000 -        0x180074943 +libobjc.A.dylib (951.7) <727C4040-5E6D-3DAE-B22C-9A337D46C34F> /Volumes/*/libobjc.A.dylib
+79-       0x180075000 -        0x1800a01d2 +libdyld.dylib (1378) <2B7568E6-5EEE-33E0-B471-2FDAAE4FF448> /Volumes/*/libdyld.dylib
+80-       0x1800a1000 -        0x1800bf01f +libsystem_trace.dylib (1861.120.4) <4138F7EF-2588-38B1-9977-1502A60E2E36> /Volumes/*/libsystem_trace.dylib
+81-       0x1800c0000 -        0x18010481f +libxpc.dylib (3102.120.13) <FF603B08-461E-35C4-82E6-3AD8E5D12848> /Volumes/*/libxpc.dylib
+82-       0x180105000 -        0x180107da8 +libsystem_blocks.dylib (96) <A5FDF1FF-B793-3574-8903-D24571EACD25> /Volumes/*/libsystem_blocks.dylib
+83-       0x180108000 -        0x1801842b7 +libsystem_c.dylib (1752.120.2) <05F4B01B-E685-39FA-93F3-DE10CD9B511A> /Volumes/*/libsystem_c.dylib
+84-       0x180185000 -        0x1801ca3bf +libdispatch.dylib (1542.100.32) <42B50931-38D5-3A5D-90EF-0FD7239C408D> /Volumes/*/libdispatch.dylib
+85-       0x1801cb000 -        0x18021213f +libsystem_malloc.dylib (812.100.31) <F71AEB05-0D59-37BA-B0F2-457432BB09B5> /Volumes/*/libsystem_malloc.dylib
+86-       0x180213000 -        0x1802bd50f +libcorecrypto.dylib (1922.122.1) <730B0835-7D7B-35A3-B73E-7FC1D2C4403E> /Volumes/*/libcorecrypto.dylib
+87-       0x1802be000 -        0x1802d66df +libc++abi.dylib (2100.43) <CA04D801-3E4B-3A57-AEAD-0A5EB2DB0671> /Volumes/*/libc++abi.dylib
+88-       0x1802d7000 -        0x1802df38b +libsystem_darwin.dylib (1752.120.2) <C063C99F-5786-3246-A3D5-1FDB58B6E724> /Volumes/*/libsystem_darwin.dylib
+89-       0x1802e0000 -        0x18036909f +libc++.1.dylib (2100.43) <FD646C4C-99C5-3828-8199-3A66A48FF1A1> /Volumes/*/libc++.1.dylib
+90-       0x18036a000 -        0x18038e713 +libsystem_info.dylib (600) <29821F88-C763-338E-A4CC-4FB7C6FB5D35> /Volumes/*/libsystem_info.dylib
+91-       0x18038f000 -        0x1807c04ff  com.apple.CoreFoundation (6.9 - 5026.5.4) <E74D7B62-0AAC-3013-A55B-F15135D4BD2E> /Volumes/*/CoreFoundation.framework/CoreFoundation
+92-       0x1807c1000 -        0x18083f74f  com.apple.SystemConfiguration (1.21 - 1.21) <374CDDD1-FAE2-39A7-B824-6F019733EB4F> /Volumes/*/SystemConfiguration.framework/SystemConfiguration
+93-       0x180840000 -        0x1815f8ddf  com.apple.Foundation (6.9 - 5026.5.4) <2CC9FCE0-08F9-3A0D-8A2F-6DB229462DE5> /Volumes/*/Foundation.framework/Foundation
+94-       0x1815f9000 -        0x1816264bb +libCRFSuite.dylib (55) <FE8035C1-8537-39AE-A899-1E34ECBA2DCB> /Volumes/*/libCRFSuite.dylib
+LOAD 01:31:06 load averages: 103.61 280.25 210.66
+ 65.9 Ss   DTServiceHub
+ 50.6 Rs   healthappd
+ 31.1 R<   xcodebuild
+ 19.1 Ss   diagnosticd
+ 11.7 Ss   diagnosticd
+  8.1 Ss   diskimagesiod
+STUCK 01:31:34 state 
+20:    12 Thread_43288   DispatchQueue_1: com.apple.main-thread  (serial)
+21-    + 12 start  (in dyld) + 6992  [0x100bb84e4]
+22-    +   12 start_sim  (in dyld_sim) + 20  [0x100a530e4]
+23-    +     12 __debug_main_executable_dylib_entry_point  (in GarlicTransfer.debug.dylib) + 12  [0x1039e6b30]  AppShell.swift:0
+24-    +       12 static GarlicTransferApp.$main()  (in GarlicTransfer.debug.dylib) + 40  [0x10391fb80]  /<compiler-generated>:0
+25-    +         12 static App.main()  (in SwiftUI) + 148  [0x1d2c5f094]
+26-    +           12 runApp<A>(_:)  (in SwiftUI) + 180  [0x1d2ecdd18]
+27-    +             12 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 164  [0x1d2ecdfa4]
+28-    +               12 UIApplicationMain  (in UIKitCore) + 120  [0x186b9f910]
+29-    +                 12 -[UIApplication _run]  (in UIKitCore) + 776  [0x1864a54cc]
+30-    +                   12 GSEventRunModal  (in GraphicsServices) + 116  [0x1933599c0]
+31-    +                     12 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+32-    +                       12 __CFRunLoopRun  (in CoreFoundation) + 1884  [0x180421c6c]
+33-    +                         12 __CFRUNLOOP_IS_SERVICING_THE_MAIN_DISPATCH_QUEUE__  (in CoreFoundation) + 12  [0x180422a94]
+34-    +                           12 _dispatch_main_queue_callback_4CF  (in libdispatch.dylib) + 40  [0x180195890]
+35-    +                             12 _dispatch_main_queue_drain  (in libdispatch.dylib) + 1172  [0x180195d34]
+36-    +                               12 <deduplicated_symbol>  (in libdispatch.dylib) + 24  [0x1801bd748]
+37-    +                                 12 _dispatch_client_callout  (in libdispatch.dylib) + 12  [0x1801a0e98]
+38-    +                                   12 _dispatch_call_block_and_release  (in libdispatch.dylib) + 24  [0x1801866a0]
+39-    +                                     12 ___axsHandlePrefChanged_block_invoke  (in libAccessibility.dylib) + 9716  [0x192a9184c]
+40-    +                                       12 CFNotificationCenterPostNotificationWithOptions  (in CoreFoundation) + 128  [0x1803ec450]
+41-    +                                         12 _CFXNotificationPost  (in CoreFoundation) + 696  [0x1803eb844]
+42-    +                                           12 _CFXRegistrationPost  (in CoreFoundation) + 408  [0x1803ebe5c]
+43-    +                                             12 ___CFXRegistrationPost_block_invoke  (in CoreFoundation) + 88  [0x1803ec970]
+44-    +                                               12 __CFNOTIFICATIONCENTER_IS_CALLING_OUT_TO_AN_OBSERVER__  (in CoreFoundation) + 200  [0x1803eca88]
+45-    +                                                 12 -[UIApplication(UIKitApplicationAccessibility) _accessibilityInit]  (in UIKitCore) + 104  [0x18576eee0]
+46-    +                                                   12 +[UIApplication(UIKitApplicationAccessibility) _updateAccessibilitySettingsLoader]  (in UIKitCore) + 16  [0x18576ea74]
+47-    +                                                     12 +[UIApplication(UIKitApplicationAccessibility) _accessibilitySettingsBundle]  (in UIKitCore) + 80  [0x18576e988]
+48-    +                                                       12 -[NSBundle loadAndReturnError:]  (in Foundation) + 248  [0x18103c7c4]
+49-    +                                                         12 _CFBundleLoadExecutableAndReturnError  (in CoreFoundation) + 460  [0x1803b117c]
+50-    +                                                           12 _CFBundleDlfcnLoadFramework  (in CoreFoundation) + 152  [0x1803e4180]
+51-    +                                                             12 dyld4::APIs::dlopen_from(char const*, int, void*)  (in dyld_sim) + 344  [0x100a4bb1c]
+52-    +                                                               12 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const  (in dyld_sim) + 184  [0x100a50390]
+53-    +                                                                 12 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const::'lambda'()::operator()() const  (in dy
+54-    +                                                                   12 dyld4::RuntimeState::notifyDebuggerLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyl
+55-    +                                                                     12 dyld4::ExternallyViewableState::addImages(lsl::Allocator&, lsl::Allocator&, std::span<dyld4::ExternallyViewabl
+56-    +                                                                       12 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*) 
+57-    +                                                                         12 dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**
+58-    +                                                                           12 invocation function for block in dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool
+59-    +                                                                             12 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info co
+60-    +                                                                               12 dyld4::RemoteNotificationResponder::blockOnSynchronousEvent(unsigned int)  (in dyld) + 48  [0x100c19
+61-    +                                                                                 12 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) 
+62-    +                                                                                   12 mach_msg_overwrite  (in dyld) + 244  [0x100c3318c]
+63-    +                                                                                     12 mach_msg2_internal  (in dyld) + 76  [0x100c32fe4]
+64-    +                                                                                       12 mach_msg2_trap  (in dyld) + 8  [0x100b9972c]
+65-    12 Thread_43363: com.apple.uikit.eventfetch-thread
+66-    + 12 thread_start  (in libsystem_pthread.dylib) + 8  [0x100b05a34]
+67-    +   12 _pthread_start  (in libsystem_pthread.dylib) + 104  [0x100b0a63c]
+68-    +     12 __NSThread__start__  (in Foundation) + 716  [0x181154edc]
+69-    +       12 -[UIEventFetcher threadMain]  (in UIKitCore) + 404  [0x1861d7ad4]
+70-    +         12 -[NSRunLoop(NSRunLoop) runUntilDate:]  (in Foundation) + 60  [0x18112fc68]
+71-    +           12 -[NSRunLoop(NSRunLoop) runMode:beforeDate:]  (in Foundation) + 208  [0x18112fa4c]
+72-    +             12 _CFRunLoopRunSpecificWithOptions  (in CoreFoundation) + 496  [0x18041c904]
+73-    +               12 __CFRunLoopRun  (in CoreFoundation) + 1128  [0x180421978]
+74-    +                 12 __CFRunLoopServiceMachPort  (in CoreFoundation) + 156  [0x1804227c0]
+75-    +                   12 mach_msg  (in libsystem_kernel.dylib) + 20  [0x100908ef0]
+76-    +                     12 mach_msg_overwrite  (in libsystem_kernel.dylib) + 484  [0x100910c44]
+77-    +                       12 mach_msg2_internal  (in libsystem_kernel.dylib) + 72  [0x100919e84]
+78-    +                         12 mach_msg2_trap  (in libsystem_kernel.dylib) + 8  [0x100908b70]
+79-    12 Thread_71534
+80-    + 12 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x100b05a28]
+81-    +   12 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x100b06c74]
+82-    +     12 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10090a698]
+83-    12 Thread_71925
+84-      12 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x100b05a28]
+85-        12 _pthread_wqthread  (in libsystem_pthread.dylib) + 364  [0x100b06c74]
+86-          12 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x10090a698]
+87-
+88-Total number in stack (recursive counted multiple, when >=5):
+89-
+90-Sort by top of stack, same collapsed (when >= 5):
