@@ -1,0 +1,21 @@
+01:45:21 cloud list
+01:45:21 cloud list
+01:49:59 job_0 ppr_derive [] 
+01:49:59 result of job_0 132
+01:49:59 job_1 ppr_derive [] 
+01:49:59 result of job_1 132
+01:50:22 upload saves.zip 16000338
+01:50:23 job_2 decrypt [('saves.zip', 16000338)] 
+01:50:27 result of job_2 15071
+01:51:09   encrypt PPSA12345 key k sdimg_playline0 for f0… sha e32d55a6 99999
+01:51:09 job_3 encrypt [('save.zip', 782)] 
+01:51:15 result of job_3 12000128
+01:56:13 job_4 ppr_derive [] 
+01:56:13 result of job_4 132
+01:56:13 job_5 ppr_derive [] 
+01:56:13 result of job_5 132
+01:56:46 cloud list
+01:57:03 job_6 ppr_derive [] 
+01:57:03 result of job_6 132
+01:57:04 job_7 ppr_derive [] 
+01:57:04 result of job_7 132

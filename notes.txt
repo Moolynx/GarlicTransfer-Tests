@@ -1,0 +1,121 @@
+PS5 log Files: This should be exactly one decrypted save.
+PS5 symbols missing: []
+WAIT 01:46:32 load 233
+WAIT 01:46:42 load 204
+WAIT 01:46:53 load 179
+WAIT 01:47:03 load 166
+WAIT 01:47:13 load 149
+WAIT 01:47:23 load 129
+WAIT 01:47:33 load 116
+WAIT 01:47:44 load 104
+WAIT 01:47:54 load 88
+WAIT 01:48:04 load 80
+WAIT 01:48:14 load 82
+WAIT 01:48:24 load 70
+-[TouchCheck testTouched] tapped Get Saves
+-[TouchCheck testTouched] tapped Import from PS5
+PS5 window get
+PS5 WINDOW covers 720 x 710
+-[TouchCheck testTouched] tapped Connect
+-[TouchCheck testTouched] ok Pick Your Games
+-[TouchCheck testTouched] 2 times PPSA12345
+-[TouchCheck testTouched] ok PPSA99999
+-[TouchCheck testTouched] wide Disconnect 133 of 1, can be pressed: true
+-[TouchCheck testTouched] ok Disconnect from PS5?
+PS5 a transfer from the PS5 is over, finished: true
+-[TouchCheck testTouched] answered Disconnect
+-[TouchCheck testTouched] ok Saves Imported
+-[TouchCheck testTouched] tapped All
+PS5 window none
+-[TouchCheck testTouched] tapped Decrypt 3 Saves
+HOT  88% 01:50:26
+145 static LinkSocket.accept(_:_:)  (in GarlicTransfer
+145 Result<>.init(catching:)  (in GarlicTransfer
+145 partial apply for closure #1 in closure #1 in FakeSender.run()  (in GarlicTransfer
+145 FakeSender.welcome(_:)  (in GarlicTransfer
+145 closure #1 in closure #1 in LinkStop.run<A>(_:)  (in GarlicTransfer
+145 closure #1 in closure #1 in FakeSender.run()  (in GarlicTransfer
+-[TouchCheck testTouched] ok Decrypt finished
+-[TouchCheck testTouched] ok changed to [159, 134, 1, 0]
+PS5 FLIGHT there from (40.0, 224.0, 265.0, 331.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+-[TouchCheck testTouched] tapped PPSA12345
+-[TouchCheck testTouched] ok 1 file changed
+-[TouchCheck testTouched] menu of save 0
+-[TouchCheck testTouched] tapped Export
+-[TouchCheck testTouched] answered Encrypted Save
+-[TouchCheck testTouched] ok the share sheet came
+-[TouchCheck testTouched] ok ready to upload
+-[TouchCheck testTouched] ready: written 01:50:34.299, noted 01:50:34.299
+-[TouchCheck testTouched] ready: decrypt done sdimg_playline0 01:50:27.700
+-[TouchCheck testTouched] ready: decrypt done sdimg_playline1 01:50:27.700
+-[TouchCheck testTouched] ready: decrypt done sdimg_settings 01:50:27.700
+-[TouchCheck testTouched] ready: encrypt done sdimg_playline0 01:51:16.067
+-[TouchCheck testTouched] ok touched
+-[TouchCheck testTouched] touched: written 01:51:29.472, noted 01:51:32.085
+-[TouchCheck testTouched] touched: decrypt done sdimg_playline0 01:50:27.700
+-[TouchCheck testTouched] touched: decrypt done sdimg_playline1 01:50:27.700
+-[TouchCheck testTouched] touched: decrypt done sdimg_settings 01:50:27.700
+-[TouchCheck testTouched] touched: encrypt done sdimg_playline0 01:51:16.067
+-[TouchCheck testTouched] ok ready to upload
+-[TouchCheck testTouched] ok gone 1 file changed
+PS5 FLIGHT there from (40.0, 120.0, 265.0, 331.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+-[TouchCheck testTouched] tapped PPSA12345
+-[TouchCheck testTouched] ok ready to upload
+-[TouchCheck testTouched] ok gone 1 file changed
+-[TouchCheck testTouched] ok changed to [1, 2, 3, 4]
+-[TouchCheck testTouched] ok 1 file changed
+HOT 140% 01:52:07
+1 type metadata accessor for GamePage.Found  (in GarlicTransfer
+1 protocol witness for static View._makeViewList(view:inputs:) in conformance GamePage  (in GarlicTransfer
+1 CoverFlight.game.getter  (in GarlicTransfer
+1 closure #1 in CoverFlightView.body.getter  (in GarlicTransfer
+1 closure #1 in closure #1 in CoverFlightView.body.getter  (in GarlicTransfer
+== testTouched
+objc[25472]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x108b44310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x108acc398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testTouched]' started.
+Test Case '-[TouchCheck.TouchCheck testTouched]' passed (168.747 seconds).
+-[TouchCheck testQueueUpload] tapped Get Saves
+-[TouchCheck testQueueUpload] tapped Import from PS5
+PS5 window get
+PS5 WINDOW covers 720 x 710
+-[TouchCheck testQueueUpload] tapped Connect
+-[TouchCheck testQueueUpload] ok Pick Your Games
+-[TouchCheck testQueueUpload] ok PPSA99999
+PS5 window none
+-[TouchCheck testQueueUpload] tapped Close
+PS5 FLIGHT there from (40.0, 120.0, 265.0, 331.0)
+PS5 FLIGHT there glides to (54.0, 118.0, 56.0, 70.0)
+-[TouchCheck testQueueUpload] tapped PPSA12345
+-[TouchCheck testQueueUpload] tapped Upload to PS5
+-[TouchCheck testQueueUpload] ok Upload After the Import?
+-[TouchCheck testQueueUpload] answered Add to the Queue
+-[TouchCheck testQueueUpload] tapped Activity
+-[TouchCheck testQueueUpload] ok After the import, asks you first
+-[TouchCheck testQueueUpload] tapped Show
+-[TouchCheck testQueueUpload] wide Disconnect 324 of 1, can be pressed: true
+-[TouchCheck testQueueUpload] ok Disconnect from PS5?
+PS5 a transfer from the PS5 is over, finished: true
+-[TouchCheck testQueueUpload] answered Disconnect
+PS5 window send
+PS5 looks around: found the iPad
+PS5 WINDOW covers 720 x 710
+-[TouchCheck testQueueUpload] ok Your PS5 is ready to receive these saves
+-[TouchCheck testQueueUpload] wide Upload to PS5 668 of 2, can be pressed: true
+PS5 is connected
+PS5 gets a list: PPSA12345 of Moo, 16000000 bytes
+PS5 got sdimg_playline0 12000000 bytes, untouched
+PS5 got sdimg_playline1 3000000 bytes, untouched
+PS5 got sdimg_settings 1000000 bytes, untouched
+PS5 said goodbye: 0
+-[TouchCheck testQueueUpload] ok Your Saves Are on Your PS5
+-[TouchCheck testQueueUpload] ok heard said goodbye: 0
+PS5 window none
+-[TouchCheck testQueueUpload] tapped Done
+-[TouchCheck testQueueUpload] tapped Activity
+-[TouchCheck testQueueUpload] ok gone asks you first
+== testQueueUpload
+Test Case '-[TouchCheck.TouchCheck testQueueUpload]' started.
+objc[37188]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x106b60310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x105d0c398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+Test Case '-[TouchCheck.TouchCheck testQueueUpload]' passed (83.747 seconds).
